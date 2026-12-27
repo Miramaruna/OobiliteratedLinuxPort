@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{vx,ya,Kv,sp}from"./chunk-w81mq775.js";import{ca}from"./chunk-j0c85em9.js";import{ae,le,s,I,D,c,l,re,lo,ke,Ca,f}from"./chunk-ahnmg0q2.js";var o=Symbol("cancelled");function rc(e){return le({try:e,catch:(r)=>r}).pipe(l((r)=>vx(r)?c(o):s(r)))}function Zl(e){if(process.stdin.isTTY&&process.stdout.isTTY)return D;return c(Error(e))}var _ee=f("cli.prompt.open-url")(function*(e){let r=yield*ae(()=>import("./chunk-fgz96rq0.js"));yield*le(()=>r.openUrl(e)).pipe(ke)});function a$(e){return e.pipe(Ca(()=>I(()=>Kv("Cancelled"))),lo((r)=>r===o,()=>I(()=>{Kv("Cancelled"),process.exitCode=130})),re((r)=>I(()=>{ya.error(ca(r)),sp("Failed"),process.exitCode=1})))}
+export{rc,Zl,_ee,a$};

@@ -1,0 +1,13 @@
+# Большие бинарники (> 100 МБ — лимит GitHub на файл)
+/oobliterated-windows.exe
+/oobliterated-windows.exe.*
+/linux-port/windows-payload/oobliterated.exe
+/linux-port/windows-payload/opencode-cli.exe
+/linux-port/windows-payload/freebuff/freebuff.exe
+/linux-port/desktop/opencode-rune
+
+# Runtime-состояние порта: данные, кэш, логи, Wine-префикс, конфиг с ключами
+/linux-port/home/
+
+# Служебные файлы Capy
+/.capy-managed.json

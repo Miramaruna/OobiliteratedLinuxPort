@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{f}from"./chunk-ahnmg0q2.js";var s=65279,i=String.fromCharCode(s);function L_(e){let t=e.replace(/^\uFEFF+/,"");return{bom:t.length!==e.length,text:t}}function XX(e,t){let n=L_(e).text;return t?i+n:n}function tBe(e){return e[0]===239&&e[1]===187&&e[2]===191}function Lee(e){return L_(c(e))}function bbe(e,t){let n=c(e),r=L_(n),o=t?i+r.text:r.text;return{text:r.text,bytes:n===o?void 0:new TextEncoder().encode(o)}}var x=f("Bom.readFile")(function*(e,t){return Lee(yield*e.readFile(t))}),a=f("Bom.syncFile")(function*(e,t,n){let r=bbe(yield*e.readFile(t),n);if(r.bytes)yield*e.writeWithDirs(t,r.bytes);return r.text});function c(e){return new TextDecoder("utf-8",{ignoreBOM:!0}).decode(e)}
+export{L_,XX,tBe,Lee,bbe};

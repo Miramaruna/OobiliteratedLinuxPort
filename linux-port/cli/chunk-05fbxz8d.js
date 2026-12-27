@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{Ki}from"./chunk-gq5p97kr.js";import{En,Sa,V,bs,Ho,Md,GH,Bs,Mt,i,pH,ba}from"./chunk-ahnmg0q2.js";import{S}from"./chunk-dyefb7r9.js";var eVe={};S(eVe,{Service:()=>DO,TypeId:()=>f,layerClient:()=>a});var f="~effect/rpc/RpcMiddleware",DO=()=>(o,t)=>{let c=En(),n;if(c!==0)Sa(2),n=new globalThis.Error,Sa(c);function e(){}let r=e;return Object.setPrototypeOf(e,Object.getPrototypeOf(V(o))),e.key=o,Object.defineProperty(e,"stack",{get(){return n?.stack}}),r[f]=f,r.error=t?.error??Ki,r.requiredForClient=t?.requiredForClient??!1,e},a=(o,t)=>Bs(i(function*(){let c=(yield*pH()).pipe(Md(GH)),n=Mt(t)?yield*t:t;return bs(new Map([[`${o.key}/Client`,(e)=>ba(n(e),(r)=>Ho(c,r))]]))}));
+export{DO,eVe};

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenCode (Rune)
+Exec=opencode-rune %u
+Icon=opencode-rune
+StartupWMClass=opencode-rune
+Categories=Development;
+Terminal=false
+MimeType=x-scheme-handler/opencode-rune;

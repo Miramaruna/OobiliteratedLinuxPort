@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{Fn,ef}from"./chunk-qc83rtgv.js";import{S}from"./chunk-dyefb7r9.js";var xWe={};S(xWe,{Equivalence:()=>uEe,Order:()=>Wre,concat:()=>k$});var k$=(e)=>{let t=0;for(let o=0;o<e.length;o++)t+=e[o].length;let r=new Uint8Array(t),n=0;for(let o=0;o<e.length;o++)r.set(e[o],n),n+=e[o].length;return r},uEe=Fn((e,t)=>{if(e.length!==t.length)return!1;for(let r=0;r<e.length;r++)if(e[r]!==t[r])return!1;return!0}),Wre=ef((e,t)=>{let r=Math.min(e.length,t.length);for(let n=0;n<r;n++)if(e[n]!==t[n])return e[n]<t[n]?-1:1;return e.length<t.length?-1:e.length>t.length?1:0});
+export{k$,uEe,Wre,xWe};

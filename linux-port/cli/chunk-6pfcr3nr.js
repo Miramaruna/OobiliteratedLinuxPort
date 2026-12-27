@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{V,TH}from"./chunk-ahnmg0q2.js";import{S}from"./chunk-dyefb7r9.js";var tVe={};S(tVe,{ErrorTypeId:()=>e,SocketServer:()=>ry,SocketServerError:()=>s,SocketServerOpenError:()=>t,SocketServerUnknownError:()=>o});class ry extends V()("@effect/platform/SocketServer"){}var e="@effect/platform/SocketServer/SocketServerError";class t extends TH("SocketServerOpenError"){get message(){return"Open"}}class o extends TH("SocketServerUnknownError"){get message(){return"Unknown"}}class s extends TH("SocketServerError"){constructor(r){super({...r,cause:r.reason.cause})}[e]=e;get message(){return this.reason.message}}
+export{ry,tVe};

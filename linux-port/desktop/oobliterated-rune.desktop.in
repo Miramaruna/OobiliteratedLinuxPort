@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=oobliterated (Rune) — Linux port
+Comment=oobliterated CLI 2027.2.21.47 + OpenCode Rune desktop (native Linux)
+Exec=@PORT_DIR@/desktop/launch.sh %u
+Icon=@PORT_DIR@/desktop/oobliterated.png
+Terminal=false
+Categories=Development;
+StartupWMClass=opencode-rune
+MimeType=x-scheme-handler/opencode-rune;

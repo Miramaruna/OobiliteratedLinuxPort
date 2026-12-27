@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=oobliterated (Windows, Wine) — full fork
+Comment=Original oobliterated.exe 2027.2.21.47 under Wine (agentkit, Freebuff, Network Shield, Auto JB)
+Exec=@PORT_DIR@/desktop/wine-oobliterated.sh %u
+Icon=@PORT_DIR@/desktop/oobliterated.png
+Terminal=false
+Categories=Development;
+StartupWMClass=oobliterated.exe

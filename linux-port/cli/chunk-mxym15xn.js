@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{Ig,zk,D5}from"./chunk-ckw588w4.js";import{Q,y0e,Pe,lt,k0,Ua,Gt}from"./chunk-ahnmg0q2.js";import{S}from"./chunk-dyefb7r9.js";var kVe={};S(kVe,{BrandError:()=>s,all:()=>u,check:()=>o,make:()=>a,nominal:()=>aF});class s{constructor(r){this.issue=r}_tag="BrandError";name="BrandError";issue;get message(){return Ig(this.issue)}toString(){return`BrandError(${this.message})`}}function aF(){return Object.assign((r)=>r,{option:(r)=>Q(r),result:(r)=>Pe(r),is:(r)=>!0})}function a(r){return o(zk(r))}function o(...r){let t=(e)=>k0(D5(r,e),(n)=>new s(n));return Object.assign((e)=>Ua(t(e)),{option:(e)=>y0e(t(e)),result:t,is:(e)=>lt(t(e)),checks:r})}function u(...r){let t=r.flatMap((e)=>e.checks??[]);return Gt(t)?o(...t):aF()}
+export{aF,kVe};

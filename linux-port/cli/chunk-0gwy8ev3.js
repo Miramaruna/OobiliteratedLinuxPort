@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{Pi,Te,o,hr,H,gt,Ce,_e,Ys,Rr,Ee,jL}from"./chunk-gq5p97kr.js";import{Zs,zn,Nr,bH,Bc}from"./chunk-ckw588w4.js";import{Lf}from"./chunk-ahnmg0q2.js";var mo=Ee.check(Ys(0)),hH=Ee.check(Rr(0)),Ti=H.pipe(gt("RelativePath"),Pi({identifier:"RelativePath"})),Ue=H.pipe(gt("AbsolutePath"),Pi({identifier:"AbsolutePath"})),g=(e)=>Te(e).pipe(Ce(o(hr(e)),{decode:Nr({strict:!1}),encode:Bc(Lf((t)=>t!==void 0))})),xb=(e,t)=>Object.defineProperties(e,Object.getOwnPropertyDescriptors(t)),Vi=(e)=>(t)=>xb(t,e(t)),qs=_e.pipe(Ce(jL,{decode:bH((e)=>Zs(e)),encode:bH((e)=>zn(e))}));
+export{mo,hH,Ti,Ue,g,xb,Vi,qs};

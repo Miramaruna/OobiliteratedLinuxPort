@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{g}from"./chunk-0gwy8ev3.js";import{H,w,t,E}from"./chunk-gq5p97kr.js";var e=t({label:H.annotate({description:"Display text (1-5 words, concise)"}),description:H.annotate({description:"Explanation of choice"})}),o={question:H.annotate({description:"Complete question"}),header:H.annotate({description:"Very short label (max 30 chars)"}),options:E(e).annotate({description:"Available choices"}),multiple:w.pipe(g).annotate({description:"Allow selecting multiple choices"})},ABe=t(o).annotate({identifier:"Question.Prompt"}),pBe=E(H).annotate({identifier:"Question.Answer"});
+export{ABe,pBe};

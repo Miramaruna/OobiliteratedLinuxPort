@@ -1,0 +1,3 @@
+// @bun @bytecode
+import{fe,Gi,E,vA}from"./chunk-gq5p97kr.js";import{Gt,ro,hl,s,Zr,c,l,Xp,xe}from"./chunk-ahnmg0q2.js";import{S}from"./chunk-dyefb7r9.js";var Qme={};S(Qme,{findAll:()=>a,findNonEmpty:()=>r,findOne:()=>$J,findOneOption:()=>d,void:()=>ak});var a=(e)=>{let t=Gi(e.Request),f=fe(vA(E(e.Result)));return(n)=>l(l(t(n),e.execute),f)},r=(e)=>{let t=a(e);return(f)=>l(t(f),(n)=>Gt(n)?s(n):c(new hl))},ak=(e)=>{let t=Gi(e.Request);return(f)=>xe(l(t(f),e.execute))};var $J=(e)=>{let t=Gi(e.Request),f=fe(e.Result);return(n)=>l(l(t(n),e.execute),(o)=>ro(o)?f(o[0]):c(new hl))},d=(e)=>{let t=Gi(e.Request),f=fe(e.Result);return(n)=>l(l(t(n),e.execute),(o)=>ro(o)?Xp(f(o[0])):Zr)};
+export{ak,$J,Qme};

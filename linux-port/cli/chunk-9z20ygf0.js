@@ -1,0 +1,2 @@
+// @bun @bytecode
+import{ES}from"./chunk-dhcsm7g5.js";import{U_}from"./chunk-b2zkjnzb.js";import{p}from"./chunk-ahnmg0q2.js";import{S}from"./chunk-dyefb7r9.js";var JTe={};S(JTe,{makeClient:()=>s});var s=p(function*(t,o){let e,a=yield*ES(t,{disableFatalDefects:o?.disableFatalDefects,onFromServer(r){return e.write(r)}});return e=yield*U_(t,{supportsAck:!0,flatten:o?.flatten,onFromClient({message:r}){return a.write(0,r)}}),e.client});export{JTe};
