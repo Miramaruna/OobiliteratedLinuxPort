@@ -1,0 +1,318 @@
+warning: patch `sctk-adwaita v0.10.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+warning: type `DetachMode` is more private than the item `MuxSession::detach_client`
+   --> crates/browser-pane/src/transport/mux/mod.rs:622:5
+    |
+622 |     pub(super) fn detach_client(self: &Arc<Self>, client_id: u64, mode: DetachMode) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `MuxSession::detach_client` is reachable at visibility `pub(in crate::transport)`
+    |
+note: but type `DetachMode` is only usable at visibility `pub(in crate::transport::mux)`
+   --> crates/browser-pane/src/transport/mux/state.rs:135:1
+    |
+135 | pub(super) enum DetachMode { Shutdown, Unprepare, PreserveForRelaunch }
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `DetachMode` is more private than the item `MuxSession::detach_client_locked`
+   --> crates/browser-pane/src/transport/mux/mod.rs:627:5
+    |
+627 | /     pub(super) fn detach_client_locked(
+628 | |         self: &Arc<Self>,
+629 | |         client_id: u64,
+630 | |         mode: DetachMode,
+631 | |         gate: &MutexGuard<'_, ()>,
+632 | |     ) {
+    | |_____^ method `MuxSession::detach_client_locked` is reachable at visibility `pub(in crate::transport)`
+    |
+note: but type `DetachMode` is only usable at visibility `pub(in crate::transport::mux)`
+   --> crates/browser-pane/src/transport/mux/state.rs:135:1
+    |
+135 | pub(super) enum DetachMode { Shutdown, Unprepare, PreserveForRelaunch }
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `browser-pane` (lib) generated 2 warnings
+warning: fields `src_start` and `src_end` are never read
+  --> features/files/src/markdown/index/fences.rs:44:9
+   |
+42 | pub(in crate::markdown) struct SplitFenceMeta {
+   |                                -------------- fields in this struct
+43 |     /// Start UTF-8 byte offset of the whole fenced block in `split.body`.
+44 |     pub src_start: u32,
+   |         ^^^^^^^^^
+45 |     /// End UTF-8 byte offset of the whole fenced block in `split.body`.
+46 |     pub src_end: u32,
+   |         ^^^^^^^
+   |
+   = note: `SplitFenceMeta` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `opencode-feature-files` (lib) generated 1 warning
+   Compiling opencode-desktop v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/apps/desktop)
+warning: unused import: `Ordering`
+ --> apps/desktop/src/dialogs/sunset.rs:8:37
+  |
+8 | use std::sync::atomic::{AtomicBool, Ordering};
+  |                                     ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `AuxEntry` and `AuxWindowManager`
+   --> apps/desktop/src/plugin_host/aux_windows/mod.rs:670:18
+    |
+670 |     AUX_MANAGER, AuxEntry, AuxWindowManager, WindowAction, apply_action, build, changes, close_all,
+    |                  ^^^^^^^^  ^^^^^^^^^^^^^^^^
+
+warning: unused import: `renderer::explicit_renderer_arg`
+  --> apps/desktop/src/shell/appearance/mod.rs:17:9
+   |
+17 | pub use renderer::explicit_renderer_arg;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `assign`, `rename`, and `toggle_collapsed`
+  --> apps/desktop/src/shell/tabs/groups/mod.rs:19:5
+   |
+19 |     assign, cancel_tab_tear, close, create, drag_step, handle_tab_tear, header_press, recolor, rename,
+   |     ^^^^^^                                                                                     ^^^^^^
+20 |     rename_step, reveal_tab, run_tab_menu, set_mode, tab_menu, tab_press, toggle_collapsed, torn_out, ungroup,
+   |                                                                           ^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> apps/desktop/src/workspace/lifecycle/launch/last_exit/fault_log.rs:111:25
+    |
+111 |     let ok = PANIC_LOGS.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |                         ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+111 -     let ok = PANIC_LOGS.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+111 +     let ok = PANIC_LOGS.try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> apps/desktop/src/workspace/lifecycle/launch/last_exit/mod.rs:594:39
+    |
+594 |             let ok = TENTATIVE_WRITES.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |                                       ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+594 -             let ok = TENTATIVE_WRITES.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+594 +             let ok = TENTATIVE_WRITES.try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: unreachable pattern
+   --> apps/desktop/src/workspace/lifecycle/launch/last_exit/os/unix.rs:630:60
+    |
+630 |         let busy = matches!(err, Some(libc::EWOULDBLOCK) | Some(libc::EAGAIN));
+    |                                  -----------------------   ^^^^^^^^^^^^^^^^^^ no value can reach this
+    |                                  |
+    |                                  matches all the relevant values
+    |
+    = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `DeliveredOutcome` is more private than the item `DeliveredPage`
+   --> apps/desktop/src/session/pages/mod.rs:397:1
+    |
+397 | pub(super) type DeliveredPage = ((u64, DeliveredOutcome), Option<shared::PageFlight>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type alias `DeliveredPage` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `DeliveredOutcome` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:57:1
+    |
+ 57 | pub(super) enum DeliveredOutcome {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `PageFlight` is more private than the item `DeliveredPage`
+   --> apps/desktop/src/session/pages/mod.rs:397:1
+    |
+397 | pub(super) type DeliveredPage = ((u64, DeliveredOutcome), Option<shared::PageFlight>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type alias `DeliveredPage` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PageFlight` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/shared.rs:17:1
+    |
+ 17 | pub(super) struct PageFlight(Arc<AtomicUsize>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DeliveredOutcome` is more private than the item `WorkerIo`
+   --> apps/desktop/src/session/pages/mod.rs:398:1
+    |
+398 | pub(super) type WorkerIo = (Fetch, Sender<DeliveredPage>, Waker, Arc<rune::ImageCache>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^ type alias `WorkerIo` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `DeliveredOutcome` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:57:1
+    |
+ 57 | pub(super) enum DeliveredOutcome {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PageFlight` is more private than the item `WorkerIo`
+   --> apps/desktop/src/session/pages/mod.rs:398:1
+    |
+398 | pub(super) type WorkerIo = (Fetch, Sender<DeliveredPage>, Waker, Arc<rune::ImageCache>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^ type alias `WorkerIo` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PageFlight` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/shared.rs:17:1
+    |
+ 17 | pub(super) struct PageFlight(Arc<AtomicUsize>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DeliveredOutcome` is more private than the item `session::pages::Pages::try_recv_delivered`
+   --> apps/desktop/src/session/pages/mod.rs:487:5
+    |
+487 |     pub(super) fn try_recv_delivered(&self) -> Option<DeliveredPage> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::try_recv_delivered` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `DeliveredOutcome` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:57:1
+    |
+ 57 | pub(super) enum DeliveredOutcome {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PageFlight` is more private than the item `session::pages::Pages::try_recv_delivered`
+   --> apps/desktop/src/session/pages/mod.rs:487:5
+    |
+487 |     pub(super) fn try_recv_delivered(&self) -> Option<DeliveredPage> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::try_recv_delivered` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PageFlight` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/shared.rs:17:1
+    |
+ 17 | pub(super) struct PageFlight(Arc<AtomicUsize>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PendingDelivery` is more private than the item `session::pages::Pages::take_delivery`
+   --> apps/desktop/src/session/pages/mod.rs:496:5
+    |
+496 |     pub(super) fn take_delivery(&self, slot_id: u64) -> Option<ready::PendingDelivery> { self.with_queue_mut(No...
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::take_delivery` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PendingDelivery` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:88:1
+    |
+ 88 | pub(super) struct PendingDelivery {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `OwnedPage` is more private than the item `session::pages::Pages::cache_delivered`
+   --> apps/desktop/src/session/pages/mod.rs:502:5
+    |
+502 |     pub(super) fn cache_delivered(&self, entry: Box<OwnedPage>, loaded_at: Instant) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::cache_delivered` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `OwnedPage` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:35:1
+    |
+ 35 | pub(super) struct OwnedPage {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `OwnedMessages` is more private than the item `session::pages::<impl app::App>::show_page_with`
+   --> apps/desktop/src/session/pages/mod.rs:623:5
+    |
+623 |     pub(super) fn show_page_with(&mut self, page: &Page, owned: Option<OwnedMessages>, from_cache: bool, tx: &mut rune::Tx) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::<impl app::App>::show_page_with` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `OwnedMessages` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:16:1
+    |
+ 16 | pub(super) enum OwnedMessages {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `OwnedMessages` is more private than the item `session::pages::<impl app::App>::merge_joined`
+   --> apps/desktop/src/session/pages/mod.rs:630:5
+    |
+630 |     pub(super) fn merge_joined(&mut self, page: &Page, mut owned: Option<OwnedMessages>, from_cache: bool, tx: &mut rune::Tx) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::<impl app::App>::merge_joined` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `OwnedMessages` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:16:1
+    |
+ 16 | pub(super) enum OwnedMessages {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `SharedFeed` is more private than the item `WindowPerf::freeze_maintenance_if_live`
+   --> apps/desktop/src/shell/perf/mod.rs:460:5
+    |
+460 |     pub(super) fn freeze_maintenance_if_live(&mut self, shared: &process::SharedFeed) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `WindowPerf::freeze_maintenance_if_live` is reachable at visibility `pub(in crate::shell)`
+    |
+note: but type `SharedFeed` is only usable at visibility `pub(in crate::shell::perf)`
+   --> apps/desktop/src/shell/perf/process.rs:400:1
+    |
+400 | pub(super) struct SharedFeed {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ReconcileScratch` is more private than the item `BrowserRpcState::reconcile_scratch`
+   --> apps/desktop/src/surfaces/browser/rpc/mod.rs:160:5
+    |
+160 |     pub(super) reconcile_scratch: std::cell::RefCell<reconcile::ReconcileScratch>,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `BrowserRpcState::reconcile_scratch` is reachable at visibility `pub(in crate::surfaces::browser)`
+    |
+note: but type `ReconcileScratch` is only usable at visibility `pub(in crate::surfaces::browser::rpc)`
+   --> apps/desktop/src/surfaces/browser/rpc/reconcile.rs:35:1
+    |
+ 35 | pub(super) struct ReconcileScratch {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `AgentTabTracker` is more private than the item `BrowserRpcState::agent_tabs`
+   --> apps/desktop/src/surfaces/browser/rpc/mod.rs:169:5
+    |
+169 |     pub(super) agent_tabs: agent_tabs::AgentTabTracker,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `BrowserRpcState::agent_tabs` is reachable at visibility `pub(in crate::surfaces::browser)`
+    |
+note: but type `AgentTabTracker` is only usable at visibility `pub(in crate::surfaces::browser::rpc)`
+   --> apps/desktop/src/surfaces/browser/rpc/agent_tabs/mod.rs:34:1
+    |
+ 34 | pub(super) struct AgentTabTracker {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `LAUNCH_CLAIMED` is never used
+  --> apps/desktop/src/dialogs/sunset.rs:41:8
+   |
+41 | static LAUNCH_CLAIMED: AtomicBool = AtomicBool::new(false);
+   |        ^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `has_non_launch_cli_arg` is never used
+   --> apps/desktop/src/dialogs/sunset.rs:181:4
+    |
+181 | fn has_non_launch_cli_arg() -> bool {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `rest` is never used
+   --> apps/desktop/src/session/pages/mod.rs:133:12
+    |
+ 94 | impl State {
+    | ---------- method in this implementation
+...
+133 |     pub fn rest(&mut self, keep: &dyn Fn(&str) -> bool) { self.rest_inner(keep, false); }
+    |            ^^^^
+
+warning: field `0` is never read
+  --> apps/desktop/src/workspace/lifecycle/keep_awake.rs:40:14
+   |
+40 |         Held(KeepAwakeGuard),
+   |         ---- ^^^^^^^^^^^^^^
+   |         |
+   |         field in this variant
+   |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+40 -         Held(KeepAwakeGuard),
+40 +         Held(()),
+   |
+
+warning: `opencode-desktop` (lib) generated 24 warnings (run `cargo fix --lib -p opencode-desktop` to apply 6 suggestions)
+warning: linker stderr: link order: 16969 of 24708 listed functions are in this build (18917 symbols)
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `opencode-desktop` (bin "opencode-desktop") generated 1 warning
+    Finished `release-quick` profile [optimized] target(s) in 2m 54s
+exit=0

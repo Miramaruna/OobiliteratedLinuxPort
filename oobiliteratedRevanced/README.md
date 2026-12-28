@@ -55,8 +55,22 @@
   (`service.json`), плагин `olliecode` загружен — в `plugins.contributions` 13 команд,
   8 диалогов, 1 поповер, 1 страница настроек (`oobliterated`), 5 слотов, 7 тем;
   все 48 маршрутов `/_olliecode/*` отвечают 200 на сервисе десктопа
+- [x] Разбор UI плагина (дизассемблер psbc, `psdisasm`): слоты `titlebar-controls`
+  (`sidebar.header`) и `bottom-tray` (`window.bottom`) рисуются только при
+  `dockLayout === "tray"`; `split-dock` (`new-session.composer.after`) и `home-dock`
+  (`home.main`) в плагине — заглушки, возвращающие `null`; `sidebar-footer`
+  (`sidebar.section`) рисуется всегда
+- [x] Патч дефолта плагина: в `plugins/olliecode/psbc/init.js.psbc` строка `"split"` →
+  `"tray"` (пересобран string-таблица и FNV-1a checksum) — иначе в апстриме без форкового
+  Rust-кода док не виден вообще
+- [x] Форковые цветовые токены `app-good`, `app-quiet`, `app-accent` добавлены в палитру
+  `crates/opencode-plugin-runtime/src/theme.rs`
+- [x] Проверка в живом окне: нижний трей форка рисуется (Freebuff / FreeCode / FreePi / Qoder
+  Sign in, щит, тумблер), страница настроек `oobliterated`, диалоги, команды и темы работают
 - [ ] `agentkit-engine` (Multi Agents), `freebuff_wire`, Multi Agents UI
 - [ ] Форковые фичи десктопа/брендинг/апдейтер (см. `recon/fork-report.md` §6)
+- [ ] Нативный split-dock под композером: в форке его рисует Rust-код десктопа
+  (`draft-split-dock`), а не плагин; в апстриме этого кода нет — нужен порт
 
 ## Запуск
 
@@ -66,3 +80,18 @@
 
 `run.sh` кладёт `opencode-cli` (обёртка над `../linux-port/cli`) рядом с бинарём десктопа,
 выставляет `RUNE_DIRS_ROOT=home/rune` и `XDG_*` на `../linux-port/home/*`.
+
+## Почему в апстриме не видно «split»-дока
+
+В форке `oobliterated.exe` основной UI (док под композером, `draft-split-dock`, кнопки
+аккаунтов, заголовок сайдбара) рисует **Rust-код форкового десктопа**, который читает
+`plugin.olliecode` preferences и дёргает `/_olliecode/*`. Плагин `olliecode` в форке
+регистрирует только:
+- `titlebar-controls` (`sidebar.header`) — при `dockLayout === "tray"`;
+- `bottom-tray` (`window.bottom`) — при `dockLayout === "tray"`;
+- `sidebar-footer` (`sidebar.section`) — всегда;
+- `split-dock` и `home-dock` — заглушки `return null` (их рисует Rust форка);
+- страницу настроек `oobliterated`, 8 диалогов, поповер, 13 команд, 7 тем.
+
+Поэтому в Revanced дефолт `dockLayout` пропатчен на `"tray"` — тогда плагин сам рисует
+нижний трей и контролы в заголовке сайдбара.

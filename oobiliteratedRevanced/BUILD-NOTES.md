@@ -90,3 +90,39 @@ builtins only and load olliecode correctly.
   `.js/.jsx/.ts/.tsx` (not `.d.ts`), `plugin.toml`, `locales/*.json`, `icons/*.svg`, precompiles
   scripts to `.psbc`, and emits `js_builtins.rs`; `cargo:rerun-if-changed` covers the plugin dir/files.
   Embedding runs for release profiles, non-`local` channels, wasm, or `OPENCODE_RUNE_EMBED_PLUGINS=1`.
+
+## Revanced patches on top of upstream (2026-12-28)
+
+1. `apps/desktop/build.rs` — embed `plugins/<id>/psbc/*.psbc` as-is (precompiled bytecode) and
+   read `contributions.txt` for `CONTRIBUTIONS` (see above).
+2. `plugins/olliecode/psbc/init.js.psbc` — default `dockLayout` patched `"split"` → `"tray"`.
+   The fork's split dock is drawn by the fork's own Rust desktop code (`draft-split-dock`), not by
+   the plugin; the plugin's `split-dock` / `home-dock` slots are stubs returning `null`. With
+   `"tray"` the plugin itself renders `titlebar-controls` (`sidebar.header`) and `bottom-tray`
+   (`window.bottom`). Patch method: decode PSBC v3 header (24 B) → module name → source (empty,
+   stripped) → flags byte (0x04) → delta string table (`varint len` + UTF-8 text + `varint count` +
+   `varint` end deltas) → replace the `split` entry with `tray` → re-encode varints → recompute
+   FNV-1a over the payload after the header → write at bytes 16..24.
+3. `crates/opencode-plugin-runtime/src/theme.rs` — palette tokens `app-good` → `success`,
+   `app-quiet` → `faint`, `app-accent` → `accent` (fork-only tokens the plugin paints with;
+   upstream warned `unknown colour app-quiet`).
+
+## Plugin UI analysis (psbc disassembly)
+
+A small disassembler was built from the `psychoscript` crate (git rev 4afd35d, same as upstream):
+`CompiledModule::from_bytes` + `Program`/`FuncProto`/`Op` debug formatting with atom/const
+resolution. Findings for `init.js` (339 protos) / `views.js` (230 protos):
+
+- `AddSlot` calls in `init.js`: `titlebar-controls` @ `sidebar.header` (order 10),
+  `split-dock` @ `new-session.composer.after` (10), `home-dock` @ `home.main` (5),
+  `bottom-tray` @ `window.bottom` (10), `sidebar-footer` @ `sidebar.section` (99).
+- `titlebar-controls` render: `if (snap().dockLayout !== "tray") return null; return view.Memo(...)`.
+- `bottom-tray` render: `if (snap().dockLayout !== "tray") return null; return view.Memo(...)`.
+- `split-dock` and `home-dock` render: `return null` (stubs).
+- `sidebar-footer` render: always `view.Memo("sidebar-footer", version(snap()), ...)`.
+- `snap()` state fields: `fb`, `fc`, `fp`, `qd`, `sh`, `r2`, `egState`, `prefs`, `accountsOpen`, …
+  populated from `GET /_olliecode/{freebuff,freecode,freepi,qoder,egress,abliterated}` via
+  `Server.RequestAsync` (verified live: 200 OK, `IsLive=true`).
+- Preferences store: `Store.Value("preferences", { buttonStyle: "hairline", dockLayout: "split",
+  externalTabMode: "auth-incognito", preferredBrowser: "default" })`, persisted as row
+  `state(name='plugin.olliecode', key='preferences')` in `home/rune/data/rune-opencode/opencode.sqlite`.
