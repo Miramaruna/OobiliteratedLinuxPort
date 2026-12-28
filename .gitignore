@@ -17,3 +17,10 @@
 /oobiliteratedRevanced/target/
 /oobiliteratedRevanced/.cache/
 /oobiliteratedRevanced/cargo-fetch.log
+
+# IDA-база (создаётся пользователем/анализом)
+/linux-port/windows-payload/*.id0
+/linux-port/windows-payload/*.id1
+/linux-port/windows-payload/*.id2
+/linux-port/windows-payload/*.nam
+/linux-port/windows-payload/*.til
