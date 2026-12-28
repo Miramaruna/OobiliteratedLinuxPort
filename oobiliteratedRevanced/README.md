@@ -47,6 +47,22 @@
   (у форка один плагин `olliecode`: 7 тем, 5 слотов, попап, страница настроек, 8 диалогов,
   13 команд, 12 сервисов; Rust-добавки: `agentkit-engine`, `freebuff_wire`, Multi Agents UI)
 - [x] Разведка: `/_olliecode/*` в CLI → `recon/cli-report.md` (48 маршрутов)
-- [ ] Сборка апстрима на Linux (субагент 4: `cargo build --locked -p opencode-desktop`)
-- [ ] Сборка десктопа с форковым плагином `olliecode`
-- [ ] Проверка: плагин грузится, UI-страницы/слоты на месте, `/_olliecode/*` отвечают
+- [x] Сборка апстрима на Linux (`BUILD-NOTES.md`): `cargo build --locked -p opencode-desktop
+  --profile release-quick` → `target/release-quick/opencode-desktop` (232 МБ, 14 мин);
+  debug-сборка с `OPENCODE_RUNE_EMBED_PLUGINS=1` → 1.1 ГБ (20 мин)
+- [x] Сборка десктопа с форковым плагином `olliecode` (psbc встроен в бинарь)
+- [x] Проверка: окно «OpenCode (Rune)» открывается, форковый CLI поднимает сервис
+  (`service.json`), плагин `olliecode` загружен — в `plugins.contributions` 13 команд,
+  8 диалогов, 1 поповер, 1 страница настроек (`oobliterated`), 5 слотов, 7 тем;
+  все 48 маршрутов `/_olliecode/*` отвечают 200 на сервисе десктопа
+- [ ] `agentkit-engine` (Multi Agents), `freebuff_wire`, Multi Agents UI
+- [ ] Форковые фичи десктопа/брендинг/апдейтер (см. `recon/fork-report.md` §6)
+
+## Запуск
+
+```bash
+./run.sh          # десктоп Revanced (апстрим Rune + плагин olliecode) с форковым CLI
+```
+
+`run.sh` кладёт `opencode-cli` (обёртка над `../linux-port/cli`) рядом с бинарём десктопа,
+выставляет `RUNE_DIRS_ROOT=home/rune` и `XDG_*` на `../linux-port/home/*`.

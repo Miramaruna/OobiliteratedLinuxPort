@@ -303,3 +303,552 @@ help: Check that the patched package version and available features are compatib
    Compiling wayland-cursor v0.31.14
    Compiling wl-clipboard-rs v0.9.5
    Compiling accesskit_consumer v0.39.2
+   Compiling rune-render v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling calloop-wayland-source v0.3.0
+   Compiling atspi-proxies v0.13.0
+   Compiling winit v0.30.13 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling futures-macro v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling rune-transfer v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling typenum v1.20.1
+   Compiling atspi v0.29.0
+   Compiling taffy v0.15.1
+   Compiling rune-present v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling arboard v3.7.0
+   Compiling rune-accesskit-atspi-common v0.21.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling futures-util v0.3.34
+   Compiling rune-media v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling xkbcommon-dl v0.4.2
+   Compiling rune-edit v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling wayland-protocols-plasma v0.3.12
+   Compiling spellbook v0.4.2
+   Compiling dpi v0.1.2
+   Compiling smol_str v0.2.2
+   Compiling rune v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-spell v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-accesskit-unix v0.24.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-taffy v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling webpki-roots v1.0.11
+   Compiling rune-preview v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling openssl-probe v0.2.2
+   Compiling rustls-native-certs v0.8.5
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling httparse v1.10.1
+   Compiling base64 v0.23.1
+   Compiling digest v0.10.7
+   Compiling rustls-webpki v0.103.16
+   Compiling cpufeatures v0.2.17
+   Compiling http v1.5.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling zstd-sys v2.1.2+zstd.1.5.7
+   Compiling utf8-zero v0.8.1
+   Compiling ryu v1.0.23
+   Compiling zstd-safe v7.4.0
+   Compiling utf-8 v0.7.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling ureq-proto v0.6.5
+   Compiling icu_decimal_data v2.4.0
+   Compiling icu_list_data v2.4.0
+   Compiling icu_locale_data v2.4.0
+   Compiling icu_plurals_data v2.4.0
+   Compiling ureq v3.5.0
+   Compiling webpki-root-certs v1.0.11
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.9.0
+   Compiling net-trust v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/net-trust)
+   Compiling regex-automata v0.4.18
+   Compiling getrandom v0.4.3
+   Compiling base64 v0.22.1
+   Compiling rand v0.9.5
+   Compiling fixed_decimal v0.7.3
+   Compiling sha1 v0.10.7
+   Compiling webpki-roots v0.26.11
+   Compiling data-encoding v2.11.1
+   Compiling tungstenite v0.28.0
+   Compiling tempfile v3.27.0
+   Compiling icu_decimal v2.4.0
+   Compiling icu_plurals v2.4.0
+   Compiling zstd v0.13.4
+   Compiling icu_list v2.4.0
+   Compiling icu_locale v2.4.0
+   Compiling socket2 v0.6.5
+   Compiling opencode-kit v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-kit)
+   Compiling rune-i18n v0.1.0 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling oxc_data_structures v0.159.0
+   Compiling wasmparser v0.245.1
+   Compiling oxc_ast_macros v0.159.0
+   Compiling wasmparser v0.239.0
+   Compiling oxc_estree v0.159.0
+   Compiling wasmi_core v1.1.0
+   Compiling pulldown-cmark v0.13.5
+   Compiling wasmi_ir v1.1.0
+   Compiling rune-highlights v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-kit-core v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling wasmi_collections v1.1.0
+   Compiling unicase v2.10.0
+   Compiling spin v0.9.9
+   Compiling wasmi v1.1.0
+   Compiling castaway v0.2.4
+   Compiling smawk v0.3.3
+   Compiling compact_str v0.10.0
+   Compiling cow-utils v0.1.3
+   Compiling unicode-id-start v1.5.0
+   Compiling bytecount v0.6.9
+   Compiling nonmax v0.5.5
+   Compiling zmij_ecma v1.0.23
+   Compiling browser-policy v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/browser-policy)
+   Compiling oxc_allocator v0.159.0
+   Compiling sha2 v0.10.9
+   Compiling oxc_span v0.159.0
+   Compiling form_urlencoded v1.2.2
+   Compiling opencode-i18n v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-i18n)
+   Compiling textwrap v0.16.4
+   Compiling oxc_str v0.159.0
+   Compiling opencode-search v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-search)
+   Compiling oxc_diagnostics v0.159.0
+   Compiling oxc_index v5.0.1
+   Compiling phf_shared v0.11.3
+   Compiling oxc_regular_expression v0.159.0
+   Compiling oxc_syntax v0.159.0
+   Compiling rand_core v0.6.4
+   Compiling num-integer v0.1.47
+   Compiling oxc_ast v0.159.0
+   Compiling rand v0.8.8
+   Compiling either v1.19.0
+   Compiling itertools v0.15.0
+   Compiling phf_generator v0.11.3
+   Compiling num-bigint v0.5.1
+   Compiling self_cell v1.3.0
+   Compiling seq-macro v0.3.6
+   Compiling idna_adapter v1.2.2
+   Compiling oxc_ecmascript v0.159.0
+   Compiling tinyvec v1.13.3
+   Compiling unicode-normalization v0.1.26
+   Compiling idna v1.1.0
+   Compiling oxc_ast_visit v0.159.0
+   Compiling regress v0.12.0
+   Compiling tz-rs v0.7.3
+   Compiling oxc_semantic v0.159.0
+   Compiling oxc_parser v0.159.0
+   Compiling url v2.5.8
+   Compiling web-time v1.1.0
+   Compiling semver v1.0.28
+   Compiling rustc_version v0.4.1
+   Compiling psychoscript v0.8.0 (https://github.com/anomalyco/psychoscript?rev=4afd35dcbc47fad83a18cbe259e9de957f16a6f7#4afd35dc)
+   Compiling phf_codegen v0.11.3
+   Compiling rune-headless v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-mermaid v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling opencode-kernel v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-kernel)
+   Compiling rune-knobs v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling harness-log v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/harness-log)
+   Compiling opencode-runtime v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-runtime)
+   Compiling vcpkg v0.2.15
+   Compiling libsqlite3-sys v0.39.1
+   Compiling crc32c v0.6.9
+   Compiling snap v1.1.2
+   Compiling new_debug_unreachable v1.0.6
+   Compiling rand_chacha v0.3.1
+   Compiling rune-theme-opencode v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling opencode-ui v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-ui)
+   Compiling otlp-lite v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/otlp-lite)
+   Compiling phf_macros v0.11.3
+   Compiling opencode-platform v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-platform)
+   Compiling phf v0.11.3
+   Compiling rune-parts v0.0.0 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/rune-parts)
+   Compiling string_cache_codegen v0.5.4
+   Compiling opencode-servers v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-servers)
+   Compiling hashlink v0.12.2
+   Compiling fs2 v0.4.3
+   Compiling precomputed-hash v0.1.1
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling fallible-iterator v0.3.0
+   Compiling integer-encoding v3.0.4
+   Compiling web_atoms v0.1.3
+   Compiling rusty-leveldb v4.0.2
+   Compiling session-view v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/session-view)
+   Compiling inotify-sys v0.1.8
+   Compiling mac v0.1.1
+   Compiling futf v0.1.5
+   Compiling rusqlite v0.41.1
+   Compiling string_cache v0.8.9
+   Compiling twox-hash v2.1.5
+   Compiling dtoa v1.0.11
+   Compiling dtoa-short v0.3.5
+   Compiling opencode-storage v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-storage)
+   Compiling tendril v0.4.3
+   Compiling selectors v0.31.0
+   Compiling derive_more-impl v2.1.1
+   Compiling cssparser-macros v0.6.1
+   Compiling toml v1.2.0+spec-1.1.0
+   Compiling same-file v1.0.6
+   Compiling linkme-impl v0.3.37
+   Compiling cssparser v0.35.0
+   Compiling winresource v0.1.34
+   Compiling derive_more v2.1.1
+   Compiling walkdir v2.5.0
+   Compiling terminal v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/terminal)
+   Compiling markup5ever v0.35.0
+   Compiling inotify v0.11.5
+   Compiling opencode-code-view v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-code-view)
+   Compiling tar-zst v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/tar-zst)
+   Compiling fxhash v0.2.1
+   Compiling match_token v0.35.0
+   Compiling libmimalloc-sys v0.1.49 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/vendor/libmimalloc-sys)
+   Compiling servo_arc v0.4.3
+   Compiling mio v1.2.4
+   Compiling notify-types v2.2.0
+   Compiling linkme v0.3.37
+   Compiling integer-encoding v2.1.3
+   Compiling notify v8.2.1
+   Compiling bipatch v1.0.0
+   Compiling html5ever v0.35.0
+   Compiling win-install v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/win-install)
+   Compiling hex-client v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/hex-client)
+   Compiling opencode-plugin-spec v1.0.0 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-plugin-spec)
+   Compiling rune-notify v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-psychoscript v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling ego-tree v0.10.0
+   Compiling scraper v0.24.0
+   Compiling update-delta v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/update-delta)
+   Compiling browser-extensions v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/browser-extensions)
+   Compiling rune-perf v0.1.0 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling opencode-plugin-runtime v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/opencode-plugin-runtime)
+   Compiling opencode-desktop v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/apps/desktop)
+   Compiling office-protocol v0.1.0 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/office-protocol)
+   Compiling qrcode v0.14.1
+   Compiling opencode-feature-notifications v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/notifications)
+   Compiling opencode-feature-office v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/office)
+   Compiling browser-pane v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/browser-pane)
+   Compiling rune-perf-monitor v0.1.0 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling opencode-feature-updater v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/updater)
+warning: type `DetachMode` is more private than the item `MuxSession::detach_client`
+   --> crates/browser-pane/src/transport/mux/mod.rs:622:5
+    |
+622 |     pub(super) fn detach_client(self: &Arc<Self>, client_id: u64, mode: DetachMode) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `MuxSession::detach_client` is reachable at visibility `pub(in crate::transport)`
+    |
+note: but type `DetachMode` is only usable at visibility `pub(in crate::transport::mux)`
+   --> crates/browser-pane/src/transport/mux/state.rs:135:1
+    |
+135 | pub(super) enum DetachMode { Shutdown, Unprepare, PreserveForRelaunch }
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `DetachMode` is more private than the item `MuxSession::detach_client_locked`
+   --> crates/browser-pane/src/transport/mux/mod.rs:627:5
+    |
+627 | /     pub(super) fn detach_client_locked(
+628 | |         self: &Arc<Self>,
+629 | |         client_id: u64,
+630 | |         mode: DetachMode,
+631 | |         gate: &MutexGuard<'_, ()>,
+632 | |     ) {
+    | |_____^ method `MuxSession::detach_client_locked` is reachable at visibility `pub(in crate::transport)`
+    |
+note: but type `DetachMode` is only usable at visibility `pub(in crate::transport::mux)`
+   --> crates/browser-pane/src/transport/mux/state.rs:135:1
+    |
+135 | pub(super) enum DetachMode { Shutdown, Unprepare, PreserveForRelaunch }
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+   Compiling mimalloc v0.1.52
+   Compiling opencode-feature-files v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/files)
+   Compiling rune-register v0.1.0 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+   Compiling rune-mac v0.0.1 (https://github.com/anomalyco/rune?rev=d1bc8097ac0fc9231a1e20c6ba032f9107046232#d1bc8097)
+warning: fields `src_start` and `src_end` are never read
+  --> features/files/src/markdown/index/fences.rs:44:9
+   |
+42 | pub(in crate::markdown) struct SplitFenceMeta {
+   |                                -------------- fields in this struct
+43 |     /// Start UTF-8 byte offset of the whole fenced block in `split.body`.
+44 |     pub src_start: u32,
+   |         ^^^^^^^^^
+45 |     /// End UTF-8 byte offset of the whole fenced block in `split.body`.
+46 |     pub src_end: u32,
+   |         ^^^^^^^
+   |
+   = note: `SplitFenceMeta` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling opencode-feature-tips v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/tips)
+   Compiling opencode-feature-dictation v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/dictation)
+   Compiling opencode-feature-annotations v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/annotations)
+   Compiling opencode-feature-review v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/review)
+   Compiling opencode-feature-workspace-tools v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/workspace-tools)
+   Compiling opencode-feature-inbox v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/inbox)
+   Compiling opencode-feature-restore v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/restore)
+   Compiling opencode-feature-composer-input v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/composer-input)
+warning: `browser-pane` (lib) generated 2 warnings
+   Compiling opencode-feature-subagents v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/subagents)
+warning: `opencode-feature-files` (lib) generated 1 warning
+   Compiling opencode-feature-history v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/history)
+   Compiling opencode-feature-timeline-extras v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/timeline-extras)
+   Compiling opencode-feature-find v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/find)
+   Compiling opencode-feature-projects v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/projects)
+   Compiling opencode-feature-settings v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/settings)
+   Compiling opencode-feature-mentions v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/mentions)
+   Compiling opencode-feature-connect v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/connect)
+   Compiling opencode-feature-mcp v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/mcp)
+   Compiling opencode-feature-narrow v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/narrow)
+   Compiling opencode-feature-egg v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/egg)
+   Compiling opencode-feature-panels v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/panels)
+   Compiling opencode-feature-session-menu v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/session-menu)
+   Compiling opencode-feature-switcher v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/switcher)
+   Compiling opencode-feature-open-in v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/open-in)
+   Compiling rune-drive v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/rune-drive)
+   Compiling project-icon v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/crates/project-icon)
+   Compiling opencode-feature-tab-groups v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/tab-groups)
+warning: terminal@0.0.1: terminal build: seeded zig package via HTTPS fallback: uucode-ea62149739404a73c202b48a33bf6dd2af4bd9b0.tar.gz -> uucode-0.2.0-ZZjBPoGFVgCiflJNFc6Io8xzC67B6PA5bUkk4LT0kCxg
+warning: terminal@0.0.1: terminal build: seeded zig package via HTTPS fallback: highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz -> N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE
+warning: terminal@0.0.1: terminal build: seeded zig package via HTTPS fallback: zlib-1220fed0c74e1019b3ee29edae2051788b080cd96e90d56836eea857b0b966742efb.tar.gz -> N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o
+warning: terminal@0.0.1: terminal build: seeded zig package via HTTPS fallback: wuffs-7411f488fe2e2c205c3d3b3d28638b7356522930.tar.gz -> N-V-__8AAP5JWgCGP_AD0teWpa4krRvE9VPZzvviGdbmN4jI
+warning: terminal@0.0.1: terminal build: seeded zig package via HTTPS fallback: pixels-12207ff340169c7d40c570b4b6a97db614fe47e0d83b5801a932dcd44917424c8806.tar.gz -> N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc
+warning: terminal@0.0.1: terminal build: `zig build` succeeded (try 1 of 4, 5 fallback-seeded)
+   Compiling opencode-feature-terminal-surface v0.0.1 (/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/oobiliteratedRevanced/upstream/opencode-rune/features/terminal-surface)
+warning: unused imports: `AuxEntry` and `AuxWindowManager`
+   --> apps/desktop/src/plugin_host/aux_windows/mod.rs:670:18
+    |
+670 |     AUX_MANAGER, AuxEntry, AuxWindowManager, WindowAction, apply_action, build, changes, close_all,
+    |                  ^^^^^^^^  ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `renderer::explicit_renderer_arg`
+  --> apps/desktop/src/shell/appearance/mod.rs:17:9
+   |
+17 | pub use renderer::explicit_renderer_arg;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `assign`, `rename`, and `toggle_collapsed`
+  --> apps/desktop/src/shell/tabs/groups/mod.rs:19:5
+   |
+19 |     assign, cancel_tab_tear, close, create, drag_step, handle_tab_tear, header_press, recolor, rename,
+   |     ^^^^^^                                                                                     ^^^^^^
+20 |     rename_step, reveal_tab, run_tab_menu, set_mode, tab_menu, tab_press, toggle_collapsed, torn_out, ungroup,
+   |                                                                           ^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> apps/desktop/src/workspace/lifecycle/launch/last_exit/fault_log.rs:111:25
+    |
+111 |     let ok = PANIC_LOGS.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |                         ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+111 -     let ok = PANIC_LOGS.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+111 +     let ok = PANIC_LOGS.try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> apps/desktop/src/workspace/lifecycle/launch/last_exit/mod.rs:594:39
+    |
+594 |             let ok = TENTATIVE_WRITES.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |                                       ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+594 -             let ok = TENTATIVE_WRITES.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+594 +             let ok = TENTATIVE_WRITES.try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: unreachable pattern
+   --> apps/desktop/src/workspace/lifecycle/launch/last_exit/os/unix.rs:630:60
+    |
+630 |         let busy = matches!(err, Some(libc::EWOULDBLOCK) | Some(libc::EAGAIN));
+    |                                  -----------------------   ^^^^^^^^^^^^^^^^^^ no value can reach this
+    |                                  |
+    |                                  matches all the relevant values
+    |
+    = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `DeliveredOutcome` is more private than the item `DeliveredPage`
+   --> apps/desktop/src/session/pages/mod.rs:397:1
+    |
+397 | pub(super) type DeliveredPage = ((u64, DeliveredOutcome), Option<shared::PageFlight>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type alias `DeliveredPage` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `DeliveredOutcome` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:57:1
+    |
+ 57 | pub(super) enum DeliveredOutcome {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `PageFlight` is more private than the item `DeliveredPage`
+   --> apps/desktop/src/session/pages/mod.rs:397:1
+    |
+397 | pub(super) type DeliveredPage = ((u64, DeliveredOutcome), Option<shared::PageFlight>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type alias `DeliveredPage` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PageFlight` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/shared.rs:17:1
+    |
+ 17 | pub(super) struct PageFlight(Arc<AtomicUsize>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DeliveredOutcome` is more private than the item `WorkerIo`
+   --> apps/desktop/src/session/pages/mod.rs:398:1
+    |
+398 | pub(super) type WorkerIo = (Fetch, Sender<DeliveredPage>, Waker, Arc<rune::ImageCache>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^ type alias `WorkerIo` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `DeliveredOutcome` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:57:1
+    |
+ 57 | pub(super) enum DeliveredOutcome {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PageFlight` is more private than the item `WorkerIo`
+   --> apps/desktop/src/session/pages/mod.rs:398:1
+    |
+398 | pub(super) type WorkerIo = (Fetch, Sender<DeliveredPage>, Waker, Arc<rune::ImageCache>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^ type alias `WorkerIo` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PageFlight` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/shared.rs:17:1
+    |
+ 17 | pub(super) struct PageFlight(Arc<AtomicUsize>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DeliveredOutcome` is more private than the item `session::pages::Pages::try_recv_delivered`
+   --> apps/desktop/src/session/pages/mod.rs:487:5
+    |
+487 |     pub(super) fn try_recv_delivered(&self) -> Option<DeliveredPage> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::try_recv_delivered` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `DeliveredOutcome` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:57:1
+    |
+ 57 | pub(super) enum DeliveredOutcome {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PageFlight` is more private than the item `session::pages::Pages::try_recv_delivered`
+   --> apps/desktop/src/session/pages/mod.rs:487:5
+    |
+487 |     pub(super) fn try_recv_delivered(&self) -> Option<DeliveredPage> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::try_recv_delivered` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PageFlight` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/shared.rs:17:1
+    |
+ 17 | pub(super) struct PageFlight(Arc<AtomicUsize>);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PendingDelivery` is more private than the item `session::pages::Pages::take_delivery`
+   --> apps/desktop/src/session/pages/mod.rs:496:5
+    |
+496 |     pub(super) fn take_delivery(&self, slot_id: u64) -> Option<ready::PendingDelivery> { self.with_queue_mut(No...
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::take_delivery` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `PendingDelivery` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:88:1
+    |
+ 88 | pub(super) struct PendingDelivery {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `OwnedPage` is more private than the item `session::pages::Pages::cache_delivered`
+   --> apps/desktop/src/session/pages/mod.rs:502:5
+    |
+502 |     pub(super) fn cache_delivered(&self, entry: Box<OwnedPage>, loaded_at: Instant) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::Pages::cache_delivered` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `OwnedPage` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:35:1
+    |
+ 35 | pub(super) struct OwnedPage {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `OwnedMessages` is more private than the item `session::pages::<impl app::App>::show_page_with`
+   --> apps/desktop/src/session/pages/mod.rs:623:5
+    |
+623 |     pub(super) fn show_page_with(&mut self, page: &Page, owned: Option<OwnedMessages>, from_cache: bool, tx: &mut rune::Tx) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::<impl app::App>::show_page_with` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `OwnedMessages` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:16:1
+    |
+ 16 | pub(super) enum OwnedMessages {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `OwnedMessages` is more private than the item `session::pages::<impl app::App>::merge_joined`
+   --> apps/desktop/src/session/pages/mod.rs:630:5
+    |
+630 |     pub(super) fn merge_joined(&mut self, page: &Page, mut owned: Option<OwnedMessages>, from_cache: bool, tx: &mut rune::Tx) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `session::pages::<impl app::App>::merge_joined` is reachable at visibility `pub(in crate::session)`
+    |
+note: but type `OwnedMessages` is only usable at visibility `pub(in crate::session::pages)`
+   --> apps/desktop/src/session/pages/ready.rs:16:1
+    |
+ 16 | pub(super) enum OwnedMessages {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `SharedFeed` is more private than the item `WindowPerf::freeze_maintenance_if_live`
+   --> apps/desktop/src/shell/perf/mod.rs:460:5
+    |
+460 |     pub(super) fn freeze_maintenance_if_live(&mut self, shared: &process::SharedFeed) {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `WindowPerf::freeze_maintenance_if_live` is reachable at visibility `pub(in crate::shell)`
+    |
+note: but type `SharedFeed` is only usable at visibility `pub(in crate::shell::perf)`
+   --> apps/desktop/src/shell/perf/process.rs:400:1
+    |
+400 | pub(super) struct SharedFeed {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ReconcileScratch` is more private than the item `BrowserRpcState::reconcile_scratch`
+   --> apps/desktop/src/surfaces/browser/rpc/mod.rs:160:5
+    |
+160 |     pub(super) reconcile_scratch: std::cell::RefCell<reconcile::ReconcileScratch>,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `BrowserRpcState::reconcile_scratch` is reachable at visibility `pub(in crate::surfaces::browser)`
+    |
+note: but type `ReconcileScratch` is only usable at visibility `pub(in crate::surfaces::browser::rpc)`
+   --> apps/desktop/src/surfaces/browser/rpc/reconcile.rs:35:1
+    |
+ 35 | pub(super) struct ReconcileScratch {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `AgentTabTracker` is more private than the item `BrowserRpcState::agent_tabs`
+   --> apps/desktop/src/surfaces/browser/rpc/mod.rs:169:5
+    |
+169 |     pub(super) agent_tabs: agent_tabs::AgentTabTracker,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `BrowserRpcState::agent_tabs` is reachable at visibility `pub(in crate::surfaces::browser)`
+    |
+note: but type `AgentTabTracker` is only usable at visibility `pub(in crate::surfaces::browser::rpc)`
+   --> apps/desktop/src/surfaces/browser/rpc/agent_tabs/mod.rs:34:1
+    |
+ 34 | pub(super) struct AgentTabTracker {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `rest` is never used
+   --> apps/desktop/src/session/pages/mod.rs:133:12
+    |
+ 94 | impl State {
+    | ---------- method in this implementation
+...
+133 |     pub fn rest(&mut self, keep: &dyn Fn(&str) -> bool) { self.rest_inner(keep, false); }
+    |            ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+  --> apps/desktop/src/workspace/lifecycle/keep_awake.rs:40:14
+   |
+40 |         Held(KeepAwakeGuard),
+   |         ---- ^^^^^^^^^^^^^^
+   |         |
+   |         field in this variant
+   |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+40 -         Held(KeepAwakeGuard),
+40 +         Held(()),
+   |
+
+warning: `opencode-desktop` (lib) generated 21 warnings (run `cargo fix --lib -p opencode-desktop` to apply 5 suggestions)
+warning: linker stderr: link order: 16065 of 24708 listed functions are in this build (17037 symbols)
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `opencode-desktop` (bin "opencode-desktop") generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 20m 28s
