@@ -25,4 +25,6 @@
 /linux-port/windows-payload/*.nam
 /linux-port/windows-payload/*.til
 /linux-port/windows-payload/*.c
+/linux-port/windows-payload/*.$$$
+/linux-port/windows-payload/*.decomp.c*
 /oobiliteratedRevanced/home/
