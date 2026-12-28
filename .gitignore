@@ -11,3 +11,9 @@
 
 # Служебные файлы Capy
 /.capy-managed.json
+
+# oobiliteratedRevanced: клон апстрима, сборочные артефакты и кэш
+/oobiliteratedRevanced/upstream/
+/oobiliteratedRevanced/target/
+/oobiliteratedRevanced/.cache/
+/oobiliteratedRevanced/cargo-fetch.log

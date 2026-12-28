@@ -1,0 +1,660 @@
+[
+ {
+  "off": 189280418,
+  "len": 11816,
+  "name": "address.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189292243,
+  "len": 15311,
+  "name": "device.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189307568,
+  "len": 7729,
+  "name": "dialogs_ext.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189315314,
+  "len": 22571,
+  "name": "dialogs_import.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189337898,
+  "len": 24412,
+  "name": "extensions.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189362320,
+  "len": 6351,
+  "name": "failure.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189368678,
+  "len": 2838,
+  "name": "find.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189371526,
+  "len": 10630,
+  "name": "history.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189382171,
+  "len": 4047,
+  "name": "host_display.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189386225,
+  "len": 55603,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189441834,
+  "len": 14218,
+  "name": "mcp.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189456062,
+  "len": 6458,
+  "name": "options.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189462528,
+  "len": 28987,
+  "name": "panel.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189491525,
+  "len": 7976,
+  "name": "refusal.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189499512,
+  "len": 22090,
+  "name": "settings.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189521612,
+  "len": 7965,
+  "name": "signins.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189529584,
+  "len": 9231,
+  "name": "site.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189988264,
+  "len": 6598,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189994872,
+  "len": 3101,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 189997973,
+  "len": 9203,
+  "name": "panel.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190028954,
+  "len": 31259,
+  "name": "analyze.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190060222,
+  "len": 3414,
+  "name": "export.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190063648,
+  "len": 3747,
+  "name": "indicator.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190067395,
+  "len": 3051,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190070453,
+  "len": 4405,
+  "name": "json.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190074868,
+  "len": 9828,
+  "name": "palette.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190084708,
+  "len": 24537,
+  "name": "raw_modal.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190109263,
+  "len": 9342,
+  "name": "raw_modal_views.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190118615,
+  "len": 6634,
+  "name": "sprites.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190125255,
+  "len": 17423,
+  "name": "tab.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190142691,
+  "len": 18596,
+  "name": "tab_charts.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190161300,
+  "len": 10333,
+  "name": "tab_ledger.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190171646,
+  "len": 5865,
+  "name": "tab_shared.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190239530,
+  "len": 5517,
+  "name": "console.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190245047,
+  "len": 14763,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190259810,
+  "len": 1421,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190261238,
+  "len": 2464,
+  "name": "turn.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190439504,
+  "len": 12375,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190451887,
+  "len": 20703,
+  "name": "lists.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190472590,
+  "len": 4675,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190477265,
+  "len": 14035,
+  "name": "mcp.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190491309,
+  "len": 3739,
+  "name": "signin.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190736000,
+  "len": 4883,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190740883,
+  "len": 7913,
+  "name": "panel.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190865504,
+  "len": 10735,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190876239,
+  "len": 7917,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190895848,
+  "len": 3078,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190898926,
+  "len": 2236,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190901169,
+  "len": 3815,
+  "name": "view.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 190939688,
+  "len": 106133,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191045827,
+  "len": 10640,
+  "name": "kit.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191056475,
+  "len": 1536,
+  "name": "plans.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191058020,
+  "len": 2983,
+  "name": "themes.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191061011,
+  "len": 101366,
+  "name": "views.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191163662,
+  "len": 3647,
+  "name": "app.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191167316,
+  "len": 1274,
+  "name": "copy.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191168590,
+  "len": 19705,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191188295,
+  "len": 8703,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191197008,
+  "len": 2254,
+  "name": "service.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191233776,
+  "len": 7926,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191241710,
+  "len": 1989,
+  "name": "kinds.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191243699,
+  "len": 16663,
+  "name": "panel.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191335848,
+  "len": 525,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191336640,
+  "len": 2115,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191338755,
+  "len": 10634,
+  "name": "panel.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191349389,
+  "len": 4759,
+  "name": "turn.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191356520,
+  "len": 16804,
+  "name": "app.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191373334,
+  "len": 14375,
+  "name": "command.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191387717,
+  "len": 2255,
+  "name": "cover.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191389981,
+  "len": 234,
+  "name": "decode.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191390224,
+  "len": 6302,
+  "name": "dialog.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191396526,
+  "len": 9622,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191406148,
+  "len": 6789,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191412943,
+  "len": 3474,
+  "name": "row.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191573592,
+  "len": 4399,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191663057,
+  "len": 898,
+  "name": "action.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191663955,
+  "len": 1224,
+  "name": "app.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191665179,
+  "len": 14026,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191679205,
+  "len": 752,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191679957,
+  "len": 4984,
+  "name": "view.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191684952,
+  "len": 6816,
+  "name": "whatsnew.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191844240,
+  "len": 14755,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191859004,
+  "len": 6475,
+  "name": "limits.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191865479,
+  "len": 957,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191866436,
+  "len": 12698,
+  "name": "view.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191881296,
+  "len": 17073,
+  "name": "app.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191898369,
+  "len": 9284,
+  "name": "dialog.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191907653,
+  "len": 4550,
+  "name": "init.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191912203,
+  "len": 9297,
+  "name": "machine.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191921508,
+  "len": 8399,
+  "name": "model.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191929907,
+  "len": 3149,
+  "name": "row.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191933066,
+  "len": 4599,
+  "name": "runtime.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 191937665,
+  "len": 9202,
+  "name": "view.js",
+  "srclen": 0,
+  "flags": 4
+ },
+ {
+  "off": 212798720,
+  "len": 46556,
+  "name": "=rune-psychoscript",
+  "srclen": 27458,
+  "flags": 0
+ }
+]
