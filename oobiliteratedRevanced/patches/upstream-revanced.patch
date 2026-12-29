@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 910be04..33a790e 100644
+index 910be04..f851326 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -39,6 +39,19 @@ version = "2.0.1"
@@ -22,7 +22,15 @@ index 910be04..33a790e 100644
  [[package]]
  name = "ahash"
  version = "0.8.12"
-@@ -3183,6 +3196,7 @@ dependencies = [
+@@ -3126,6 +3139,7 @@ dependencies = [
+ name = "opencode-desktop"
+ version = "0.0.1"
+ dependencies = [
++ "agentkit-engine",
+  "base64 0.22.1",
+  "browser-extensions",
+  "browser-pane",
+@@ -3183,6 +3197,7 @@ dependencies = [
   "opencode-ui",
   "procwatch",
   "project-icon",
@@ -30,7 +38,7 @@ index 910be04..33a790e 100644
   "rune",
   "rune-drive",
   "rune-kit-core",
-@@ -3195,6 +3209,7 @@ dependencies = [
+@@ -3195,6 +3210,7 @@ dependencies = [
   "rune-register",
   "rune-theme-opencode",
   "rustc-hash 2.1.3",
@@ -51,10 +59,18 @@ index 05c30f6..0b3477f 100644
      "crates/browser-extensions",
      "crates/browser-pane",
 diff --git a/apps/desktop/Cargo.toml b/apps/desktop/Cargo.toml
-index 9e5f4b6..10d29cd 100644
+index 9e5f4b6..391bfc9 100644
 --- a/apps/desktop/Cargo.toml
 +++ b/apps/desktop/Cargo.toml
-@@ -118,6 +118,9 @@ opencode-feature-notifications = { path = "../../features/notifications" }
+@@ -41,6 +41,7 @@ web-preview = ["knobs", "perf-monitor"]
+ 
+ [dependencies]
+ base64.workspace = true
++agentkit-engine = { path = "../../crates/agentkit-engine" }
+ net-trust = { path = "../../crates/net-trust" }
+ url.workspace = true
+ browser-policy = { path = "../../crates/browser-policy" }
+@@ -118,6 +119,9 @@ opencode-feature-notifications = { path = "../../features/notifications" }
  opencode-feature-open-in = { path = "../../features/open-in" }
  opencode-feature-updater = { path = "../../features/updater" }
  procwatch.workspace = true
@@ -64,6 +80,30 @@ index 9e5f4b6..10d29cd 100644
  rune = { workspace = true, features = ["accessibility", "avif", "bmp", "dbus", "gif", "icc", "ico", "jpeg", "keys-overlay", "metal-backend", "native-file-dialog", "png", "svg", "tooling", "webp", "x11"] }
  rune-mac.workspace = true
  rune-notify.workspace = true
+diff --git a/apps/desktop/assets/theme.json b/apps/desktop/assets/theme.json
+index 5e3819a..5af8b2a 100644
+--- a/apps/desktop/assets/theme.json
++++ b/apps/desktop/assets/theme.json
+@@ -1,5 +1,5 @@
+ {
+- "name": "OpenCode",
++ "name": "oobliterated",
+  "blend": {
+   "mode": "srgb",
+   "over": "background-bg-base"
+diff --git a/apps/desktop/assets/themes.json b/apps/desktop/assets/themes.json
+index 2b893a0..76f588d 100644
+--- a/apps/desktop/assets/themes.json
++++ b/apps/desktop/assets/themes.json
+@@ -1,7 +1,7 @@
+ [
+  {
+   "id": "oc-2",
+-  "name": "OpenCode",
++  "name": "oobliterated",
+   "light": {
+    "text-stronger": "#171717ff",
+    "text-strong": "#171717ff",
 diff --git a/apps/desktop/build.rs b/apps/desktop/build.rs
 index b436857..b05d826 100644
 --- a/apps/desktop/build.rs
@@ -185,6 +225,75 @@ index b436857..b05d826 100644
      fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<(String, std::path::PathBuf)>) {
          for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
              let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
+index 57b6aa1..7fc2598 100644
+--- a/apps/desktop/src/app.rs
++++ b/apps/desktop/src/app.rs
+@@ -494,7 +494,7 @@ impl App {
+                 let on_sidecar = match &*self.route {
+                     Route::Session { server, .. } => server.is_sidecar(),
+                     Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && t.server.is_sidecar()),
+-                    Route::Home | Route::Automations => false,
++                    Route::Home | Route::Automations | Route::MultiAgents => false,
+                 };
+                 if on_sidecar {
+                     *self.route = Route::Home;
+@@ -772,7 +772,7 @@ impl App {
+             match &*self.route {
+                 Route::Session { id, .. } => self.session(id).map(|s| s.directory.clone()),
+                 Route::Draft(_) => Some(self.draft_dir().to_owned()),
+-                Route::Home | Route::Automations => None,
++                Route::Home | Route::Automations | Route::MultiAgents => None,
+             }
+         };
+         let dir = start_location::resolve(self, here);
+diff --git a/apps/desktop/src/dialogs/settings/updater_fallback.rs b/apps/desktop/src/dialogs/settings/updater_fallback.rs
+index a1a1737..e0a904e 100644
+--- a/apps/desktop/src/dialogs/settings/updater_fallback.rs
++++ b/apps/desktop/src/dialogs/settings/updater_fallback.rs
+@@ -115,7 +115,7 @@ fn disabled_description(error: Option<&str>) -> String {
+         return msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).");
+     }
+     let _ = error;
+-    msg("check.unavailable", "This build is updated outside OpenCode, for example by your package manager.")
++    msg("check.unavailable", "This build is updated outside oobliterated, for example by your package manager.")
+ }
+ 
+ fn updater_error(app: &App) -> Option<String> {
+@@ -137,13 +137,13 @@ fn view(app: &App, p: &Pal) -> El {
+         Some("checking") => ("action.checking", "Checking…", "check.description", "Manually check for updates and install if available", None),
+         Some("downloading") => ("action.downloading", "Downloading…", "check.description", "Manually check for updates and install if available", None),
+         Some("ready") => ("action.installRestart", "Install and restart", "check.description", "Manually check for updates and install if available", Some("install")),
+-        Some("download-required") => ("action.download", "Download OpenCode", "check.description", "Manually check for updates and install if available", Some("install")),
++        Some("download-required") => ("action.download", "Download oobliterated", "check.description", "Manually check for updates and install if available", Some("install")),
+         Some("installing") => ("action.installing", "Installing…", "check.description", "Manually check for updates and install if available", None),
+         Some("disabled") => (
+             "action.unavailable",
+             "Updates unavailable",
+             "check.unavailable",
+-            "This build is updated outside OpenCode, for example by your package manager.",
++            "This build is updated outside oobliterated, for example by your package manager.",
+             None,
+         ),
+         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
+@@ -196,7 +196,7 @@ fn view(app: &App, p: &Pal) -> El {
+         let auto_title = msg("autoCheck.title", "Check for updates automatically");
+         let auto_desc = msg(
+             "autoCheck.description",
+-            "Check when OpenCode starts and every 10 minutes while it runs",
++            "Check when oobliterated starts and every 10 minutes while it runs",
+         );
+         let mut auto_sw = rune_kit::Switch::new(auto_on)
+             .web()
+@@ -225,7 +225,7 @@ fn view(app: &App, p: &Pal) -> El {
+             let quit_title = msg("installOnQuit.title", "Install updates on quit");
+             let quit_desc = msg(
+                 "installOnQuit.description",
+-                "Automatically install downloaded updates when you quit OpenCode",
++                "Automatically install downloaded updates when you quit oobliterated",
+             );
+             let mut quit_sw = rune_kit::Switch::new(quit_on)
+                 .web()
 diff --git a/apps/desktop/src/dialogs/sunset.rs b/apps/desktop/src/dialogs/sunset.rs
 index 6cb44e9..636514d 100644
 --- a/apps/desktop/src/dialogs/sunset.rs
@@ -208,6 +317,2104 @@ index 6cb44e9..636514d 100644
  }
  
  /// Evaluates startup eligibility once `view::splash::SPLASH` has settled into `Revealed`.
+diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
+index ecf3bdd..0223af2 100644
+--- a/apps/desktop/src/kernel.rs
++++ b/apps/desktop/src/kernel.rs
+@@ -224,6 +224,7 @@ pub fn build() -> Kernel<App> {
+     b.add_escape_bands(crate::overlays::escape_band::ALL);
+     register_core_systems(&mut b);
+     b.with_feature(&crate::diag_viewer::CaptureViewerFeature);
++    b.with_feature(&crate::surfaces::agentkit::AgentkitFeature);
+     b.with_feature(&crate::surfaces::automations::AutomationsFeature);
+     b.with_feature(&crate::surfaces::egg::EggFeature);
+     #[cfg(feature = "office")]
+diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
+index 70fe717..cca0c15 100644
+--- a/apps/desktop/src/plugin_host/bridge/servers.rs
++++ b/apps/desktop/src/plugin_host/bridge/servers.rs
+@@ -598,7 +598,7 @@ pub fn cover(app: &App, p: &crate::palette::Pal) -> Option<rune::El> {
+     let (server, tab) = match &*app.route {
+         crate::Route::Session { server, id } => (server.clone(), format!("{}:{id}", server.as_str())),
+         crate::Route::Draft(id) => (app.tabs.iter().find(|t| t.id == *id)?.server.clone(), id.clone()),
+-        crate::Route::Home | crate::Route::Automations => return None,
++        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => return None,
+     };
+     let c = all(app).into_iter().find(|c| !c.by_address() && c.key == server.as_str() && c.rec.state != ServerState::Ready)?;
+     crate::plugin_host::surfaces::server_cover(app, p, &c.key, &c.rec, &tab)
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
+index 57d7f24..cdb45b7 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
+@@ -37,7 +37,7 @@ pub(in super::super) fn route_on_non_ready_server_cover(app: &App, id: &str, rec
+         crate::Route::Draft(tab_id) => {
+             rune::Tracked::untracked(&app.tabs).iter().find(|t| t.id == *tab_id).map(|t| t.server.as_str())
+         }
+-        crate::Route::Home | crate::Route::Automations => None,
++        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => None,
+     };
+     let Some((owner, server_id)) = server_key.and_then(|k| k.split_once(':')) else {
+         return false;
+diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
+index 7f31365..baf3461 100644
+--- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
++++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
+@@ -357,7 +357,7 @@ fn shown_in_window(app: &App, i: usize, id: &str, record: &Record) -> bool {
+         return true;
+     }
+     match rune::Tracked::untracked(&app.route) {
+-        crate::Route::Home | crate::Route::Automations => slots.iter().any(|e| slot_at(e) == Some("home.main")),
++        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => slots.iter().any(|e| slot_at(e) == Some("home.main")),
+         crate::Route::Draft(_) => slots.iter().any(|e| slot_at(e) == Some("new-session.composer.after")),
+         crate::Route::Session { id: session, .. } => {
+             // `code_block_actions` buttons render statically from recorded contributions
+diff --git a/apps/desktop/src/plugin_host/ui/slots.rs b/apps/desktop/src/plugin_host/ui/slots.rs
+index 1434b5b..80f5190 100644
+--- a/apps/desktop/src/plugin_host/ui/slots.rs
++++ b/apps/desktop/src/plugin_host/ui/slots.rs
+@@ -209,7 +209,7 @@ pub(super) fn active_context(app: &App) -> (&str, Option<Cow<'_, str>>) {
+             let dir = app.composer_directory();
+             (server, (!dir.is_empty()).then_some(Cow::Owned(dir)))
+         }
+-        Route::Home | Route::Automations => {
++        Route::Home | Route::Automations | Route::MultiAgents => {
+             let server = crate::servers::runtime::active(app).as_str();
+             let dir = app.home_selected().map(|p| Cow::Borrowed(p.directory.as_str()));
+             (server, dir)
+diff --git a/apps/desktop/src/session/meta/flags.rs b/apps/desktop/src/session/meta/flags.rs
+index fae2bf9..e04a684 100644
+--- a/apps/desktop/src/session/meta/flags.rs
++++ b/apps/desktop/src/session/meta/flags.rs
+@@ -504,7 +504,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
+             let d = s.draft_dir();
+             (!d.is_empty()).then(|| Some(d.to_owned()))
+         }
+-        Route::Home | Route::Automations => None,
++        Route::Home | Route::Automations | Route::MultiAgents => None,
+     };
+     let event = match raw_dir {
+         Some(raw_dir) => Event::Ensure { server, raw_dir },
+diff --git a/apps/desktop/src/shell/commands/mod.rs b/apps/desktop/src/shell/commands/mod.rs
+index 343421c..f695ebd 100644
+--- a/apps/desktop/src/shell/commands/mod.rs
++++ b/apps/desktop/src/shell/commands/mod.rs
+@@ -409,7 +409,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
+     // Beyond Desktop: the same link as Help & feedback (`settings/general/general.tsx`), from the composer.
+     b.add_command(
+         CommandEntry::<App>::from_key("feedback", opencode_i18n::key!("rune.command.feedback"), order::FEEDBACK, |_, tx| {
+-            crate::open_in::open_external(tx, "https://opencode.ai/desktop-feedback");
++            crate::open_in::open_external(tx, "https://ojailbreaks.com");
+         })
+         .describe(opencode_i18n::key!("rune.command.feedback.description"))
+         .slash("feedback"),
+diff --git a/apps/desktop/src/shell/commands/type_to_compose.rs b/apps/desktop/src/shell/commands/type_to_compose.rs
+index 51162cc..440b306 100644
+--- a/apps/desktop/src/shell/commands/type_to_compose.rs
++++ b/apps/desktop/src/shell/commands/type_to_compose.rs
+@@ -316,7 +316,7 @@ impl App {
+                 crate::launch::saved::page_tab::root_of(self, id) == id
+                     && crate::session_state::view(self, id) == crate::session_state::View::Session
+             }
+-            crate::Route::Home | crate::Route::Automations => false,
++            crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => false,
+         }
+     }
+ 
+diff --git a/apps/desktop/src/shell/menus/add_menu.rs b/apps/desktop/src/shell/menus/add_menu.rs
+index d0c602c..7767c9b 100644
+--- a/apps/desktop/src/shell/menus/add_menu.rs
++++ b/apps/desktop/src/shell/menus/add_menu.rs
+@@ -219,7 +219,7 @@ impl App {
+         match &*self.route {
+             Route::Draft(_) => true,
+             Route::Session { id, .. } => self.session(id).is_none_or(|i| i.parent.is_none()),
+-            Route::Home | Route::Automations => false,
++            Route::Home | Route::Automations | Route::MultiAgents => false,
+         }
+     }
+ 
+diff --git a/apps/desktop/src/shell/menus/app_menu.rs b/apps/desktop/src/shell/menus/app_menu.rs
+index 371e17a..88941f7 100644
+--- a/apps/desktop/src/shell/menus/app_menu.rs
++++ b/apps/desktop/src/shell/menus/app_menu.rs
+@@ -147,7 +147,7 @@ const MENUS: [(&str, opencode_i18n::Key, &[Row]); 6] = [
+     ]),
+     ("Help", opencode_i18n::key!("desktop.menu.help"), &[
+         it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs"), Keys::None),
+-        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode"), Keys::None),
++        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.gg/ojailbreaks"), Keys::None),
+         it(opencode_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
+         it(opencode_i18n::key!("plugin.updater.menu.check"), Act::CheckForUpdates, Keys::None),
+         None,
+diff --git a/apps/desktop/src/shell/menus/menubar.rs b/apps/desktop/src/shell/menus/menubar.rs
+index f51cc41..2cd0d4e 100644
+--- a/apps/desktop/src/shell/menus/menubar.rs
++++ b/apps/desktop/src/shell/menus/menubar.rs
+@@ -317,7 +317,7 @@ fn help() -> Vec<MenuItem<App>> {
+     let m = Some("Help");
+     vec![
+         act_item(m, "Help/Documentation", t!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs")),
+-        act_item(m, "Help/SupportForum", t!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode")),
++        act_item(m, "Help/SupportForum", t!("desktop.menu.supportForum"), Act::Open("https://discord.gg/ojailbreaks")),
+         act_item(m, "Help/ExportLogs", t!("desktop.menu.exportLogs"), Act::ExportLogs),
+         MenuItem::separator().menu("Help"),
+         act_item(m, "Help/ShareFeedback", t!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL)),
+diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/route.rs
+index 4dd354d..ac028ae 100644
+--- a/apps/desktop/src/shell/nav/route.rs
++++ b/apps/desktop/src/shell/nav/route.rs
+@@ -36,6 +36,8 @@ pub enum Route {
+     Home,
+     /// Automations screen (`/automations`, opencode#66393).
+     Automations,
++    /// oobliterated Multi Agents (AgentKit) screen.
++    MultiAgents,
+     /// Session `id` on `server`. The window works against `server` while it shows it
+     /// (`servers::runtime`'s checkout).
+     Session { server: ServerKey, id: String },
+@@ -63,7 +65,7 @@ impl Route {
+     pub fn server(&self) -> Option<&ServerKey> {
+         match self {
+             Route::Session { server, .. } => Some(server),
+-            Route::Home | Route::Automations | Route::Draft(_) => None,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Draft(_) => None,
+         }
+     }
+ }
+diff --git a/apps/desktop/src/shell/navigation/list.rs b/apps/desktop/src/shell/navigation/list.rs
+index 776607a..c8dbf0d 100644
+--- a/apps/desktop/src/shell/navigation/list.rs
++++ b/apps/desktop/src/shell/navigation/list.rs
+@@ -313,6 +313,8 @@ pub fn view(s: &App, p: &Pal) -> El {
+     // Under New navigation Sessions mode, Home hosts inline search (`homeSearch`, `opencode#67795`).
+     let home = action_btn(p, "nav-home", home_glyph, t!("navigation.allSessions"), home_active);
+     let automations = action_btn(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
++    let agentkit_active = *s.route == Route::MultiAgents && !s.settings_open();
++    let agentkit = action_btn(p, "sidebar-multi-agents", &ic::CUBE, "Multi Agents", agentkit_active);
+     let settings_btn = action_btn(p, "nav-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), s.settings_open());
+     let actions = col()
+         .key("nav-sessions-actions")
+@@ -323,6 +325,7 @@ pub fn view(s: &App, p: &Pal) -> El {
+             s.toggle_home(tx);
+         }))
+         .child(automations.on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx)))
++        .child(agentkit.on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::agentkit::toggle(s, tx)))
+         .child(settings_btn.on_press(|s: &mut App, tx: &mut Tx| s.toggle_settings(tx)));
+ 
+     let bar = row().key("nav-sessions-bar").w_full().h(28.0).mt(10.0).mb(4.0).px(8.0).center_y().justify_between();
+diff --git a/apps/desktop/src/shell/navigation/source.rs b/apps/desktop/src/shell/navigation/source.rs
+index 95261a3..d1b0261 100644
+--- a/apps/desktop/src/shell/navigation/source.rs
++++ b/apps/desktop/src/shell/navigation/source.rs
+@@ -674,7 +674,7 @@ pub fn collect_input(s: &App) -> ViewInput {
+             {
+                 Some(format!("draft:{id}"))
+             }
+-            Route::Session { .. } | Route::Draft(_) | Route::Home | Route::Automations => None,
++            Route::Session { .. } | Route::Draft(_) | Route::Home | Route::Automations | Route::MultiAgents => None,
+         }
+     };
+ 
+diff --git a/apps/desktop/src/shell/perf/export.rs b/apps/desktop/src/shell/perf/export.rs
+index 76fe723..31d1229 100644
+--- a/apps/desktop/src/shell/perf/export.rs
++++ b/apps/desktop/src/shell/perf/export.rs
+@@ -175,6 +175,7 @@ fn build_meta(app: &App, slot: &WindowPerf) -> ExportMeta {
+             Route::Draft(_) => "draft",
+             Route::Session { .. } => "session",
+             Route::Automations => "automations",
++            Route::MultiAgents => "multi-agents",
+         }
+     };
+     let window_kind = match app.window.kind {
+diff --git a/apps/desktop/src/shell/tab_hibernate/sweep.rs b/apps/desktop/src/shell/tab_hibernate/sweep.rs
+index 15e6e3d..f6dda7a 100644
+--- a/apps/desktop/src/shell/tab_hibernate/sweep.rs
++++ b/apps/desktop/src/shell/tab_hibernate/sweep.rs
+@@ -39,7 +39,7 @@ fn warm_mru_tabs(
+ fn active_opening_from(s: &App) -> Option<SessionKey> {
+     match &Tracked::untracked(&s.opening).as_ref()?.from {
+         Route::Session { server, id } => Some((server.clone(), id.clone())),
+-        Route::Draft(_) | Route::Home | Route::Automations => None,
++        Route::Draft(_) | Route::Home | Route::Automations | Route::MultiAgents => None,
+     }
+ }
+ 
+diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
+index 7fb4fe5..70c43db 100644
+--- a/apps/desktop/src/shell/tabs/actions.rs
++++ b/apps/desktop/src/shell/tabs/actions.rs
+@@ -147,7 +147,7 @@ impl App {
+         let hidden_route = match &*self.route {
+             Route::Session { server, .. } => excluded(self, server),
+             Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && !self.tab_visible(t)),
+-            Route::Home | Route::Automations => false,
++            Route::Home | Route::Automations | Route::MultiAgents => false,
+         };
+         if hidden_route {
+             let next = self
+@@ -687,7 +687,7 @@ impl App {
+                 let root = crate::session_state::tab_root_of(self, server, id);
+                 self.tabs.iter().find(|t| t.id == root && !t.is_draft() && t.server == *server).map(Tab::uid)
+             }
+-            Route::Home | Route::Automations => None,
++            Route::Home | Route::Automations | Route::MultiAgents => None,
+         }
+     }
+ 
+diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
+index 52919d4..2e053d5 100644
+--- a/apps/desktop/src/shell/view/composer/touch.rs
++++ b/apps/desktop/src/shell/view/composer/touch.rs
+@@ -20,7 +20,7 @@ pub(super) fn mounted(s: &App) -> bool {
+         return false;
+     }
+     match &*s.route {
+-        Route::Home | Route::Automations => false,
++        Route::Home | Route::Automations | Route::MultiAgents => false,
+         Route::Draft(_) => true,
+         Route::Session { id, .. } => (!s.narrow() || s.narrow_view() == crate::narrow::machine::CONVERSATION)
+             && crate::session_state::view(s, id) == crate::session_state::View::Session
+diff --git a/apps/desktop/src/shell/view/home/projects.rs b/apps/desktop/src/shell/view/home/projects.rs
+index 68eae06..cf36052 100644
+--- a/apps/desktop/src/shell/view/home/projects.rs
++++ b/apps/desktop/src/shell/view/home/projects.rs
+@@ -79,7 +79,7 @@ pub(super) fn utility(p: &Pal, stacked: bool) -> El {
+         }
+     });
+     let help = nav_row(p, "home-help", &ic::HELP, t!("sidebar.help")).on_press(|_: &mut App, tx: &mut Tx| {
+-        crate::open_in::open_external(tx, "https://opencode.ai/desktop-feedback");
++        crate::open_in::open_external(tx, "https://ojailbreaks.com");
+     });
+     if stacked {
+         return col()
+diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
+index ad36301..b9d6d4f 100644
+--- a/apps/desktop/src/shell/view/mod.rs
++++ b/apps/desktop/src/shell/view/mod.rs
+@@ -47,7 +47,7 @@ mod window_slots;
+ pub(crate) use chrome::*;
+ pub(crate) use palette_sync::{WindowPalette, sync_window_palette};
+ use regions::{
+-    automations_region, draft_region, home_region, pin_to_main, project_servers_stamp,
++    agentkit_region, automations_region, draft_region, home_region, pin_to_main, project_servers_stamp,
+     settings_region, shell_region_stamp, sidebar_region,
+ };
+ pub(crate) use settings_window::window_title as settings_window_title;
+@@ -437,7 +437,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+     let win_w = if s.side_mounted() { measured_w } else { 0.0 };
+     let home_needs_panel = !s.settings_open() && *s.route == Route::Home && !s.project_navigation();
+     let need_panel_sz = home_needs_panel
+-        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations))
++        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations | Route::MultiAgents))
+         || s.composer_ext.attach.drop.present();
+     let panel_sz = if need_panel_sz {
+         cx.layout_size("panel").map_or((0.0, 0.0), |[w, h]| (w, h))
+@@ -533,6 +533,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+                 },
+             ),
+             Route::Automations => automations_region(s, p, [panel_sz.0, panel_sz.1]),
++            Route::MultiAgents => agentkit_region(s, p, [panel_sz.0, panel_sz.1]),
+             Route::Session { id, .. } => session_page(s, p, id),
+             Route::Draft(_) => draft_region(s, p, panel_sz),
+         } });
+diff --git a/apps/desktop/src/shell/view/regions.rs b/apps/desktop/src/shell/view/regions.rs
+index 4f9b6e1..1523da7 100644
+--- a/apps/desktop/src/shell/view/regions.rs
++++ b/apps/desktop/src/shell/view/regions.rs
+@@ -102,6 +102,16 @@ pub(super) fn automations_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
+     rune::region_with("automations-panel", inputs, || crate::automations::view::page(s, p, panel_sz))
+ }
+ 
++/// Top-level `Route::MultiAgents` (AgentKit) cached region.
++pub(super) fn agentkit_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
++    let inputs = (
++        shell_region_stamp(p),
++        [panel_sz[0].to_bits(), panel_sz[1].to_bits()],
++        s.kernel.slots.version(&crate::surfaces::agentkit::AGENTKIT),
++    );
++    rune::region_with("agentkit-panel-region", inputs, || crate::surfaces::agentkit::view::page(s, p, panel_sz))
++}
++
+ /// Inline `Route::Settings` and popped-out Settings window cached region.
+ pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
+     // Sync thread-local `ROWS_WRAP` / `COMPACT` before checking the cache so multi-window hits
+diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
+index 868f853..8b9cda4 100644
+--- a/apps/desktop/src/shell/view/sidebar.rs
++++ b/apps/desktop/src/shell/view/sidebar.rs
+@@ -316,6 +316,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
+         (
+             matches!(rune::Tracked::untracked(&s.route), Route::Home),
+             matches!(rune::Tracked::untracked(&s.route), Route::Automations),
++            matches!(rune::Tracked::untracked(&s.route), Route::MultiAgents),
+         ),
+         // Native gutters are measured after layout, outside Tracked state. A list must
+         // rebuild once when its scrollbar appears/disappears, even if its rows are unchanged.
+@@ -342,6 +343,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+         let route = rune::Tracked::untracked(&s.route);
+         let home = *route == Route::Home && !settings_open;
+         let automations_open = *route == Route::Automations && !settings_open;
++        let agentkit_open = *route == Route::MultiAgents && !settings_open;
+         let nav_proto = s.settings.navigation_prototype();
+         let proj_nav = s.project_navigation();
+         let actions_inputs = (
+@@ -349,14 +351,14 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+             opencode_i18n::locale().id(),
+             session_view::scroller::device_scale().to_bits(),
+             crate::keymap::overrides::version(),
+-            (home, automations_open, settings_open, nav_proto, proj_nav),
++            (home, automations_open, agentkit_open, settings_open, nav_proto, proj_nav),
+         );
+         rune::region_with("sidebar-actions", actions_inputs, || {
+             col()
+                 .key("sidebar-actions")
+                 .w_full()
+                 .gap(3.0)
+-                .children(actions(p, home, automations_open, settings_open, nav_proto, proj_nav))
++                .children(actions(p, home, automations_open, agentkit_open, settings_open, nav_proto, proj_nav))
+         })
+     });
+     let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
+@@ -427,7 +429,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
+ 
+ /// Home, Search sessions and New session; Customize trades Home for Settings at the end;
+ /// Consolidated lists New session, Sessions and Settings (`titlebar.tsx`, #64668).
+-fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav_proto: bool, proj_nav: bool) -> Vec<El> {
++fn actions(p: &Pal, home: bool, automations_open: bool, agentkit_open: bool, settings_open: bool, nav_proto: bool, proj_nav: bool) -> Vec<El> {
+     let new = || action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
+         .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
+         .preserve_focus_on_press(true)
+@@ -459,20 +461,28 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+             .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
+             .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
+     };
+-    let mut out = Vec::with_capacity(4);
++    let agentkit = || {
++        action_row(p, "sidebar-multi-agents", &ic::CUBE, "Multi Agents", vec![], agentkit_open)
++            .matched(super::titlebar::NAV_AGENTKIT).matched_crop().motion(GLIDE)
++            .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::agentkit::toggle(s, tx))
++    };
++    let mut out = Vec::with_capacity(5);
+     if nav_proto {
+         out.push(new());
+         out.push(home_row());
+         out.push(automations());
++        out.push(agentkit());
+         out.push(settings());
+     } else if proj_nav {
+         out.push(new());
+         out.push(search());
+         out.push(automations());
++        out.push(agentkit());
+         out.push(settings());
+     } else {
+         out.push(home_row());
+         out.push(search());
++        out.push(agentkit());
+         out.push(automations());
+         out.push(new());
+     }
+diff --git a/apps/desktop/src/shell/view/titlebar.rs b/apps/desktop/src/shell/view/titlebar.rs
+index 8e6f7f5..5f521bb 100644
+--- a/apps/desktop/src/shell/view/titlebar.rs
++++ b/apps/desktop/src/shell/view/titlebar.rs
+@@ -23,6 +23,7 @@ pub(crate) const NAV_HOME: &str = "shell-nav-home";
+ pub(crate) const NAV_SEARCH: &str = "shell-nav-search";
+ pub(crate) const NAV_NEW: &str = "shell-nav-new";
+ pub(crate) const NAV_AUTOMATIONS: &str = "shell-nav-automations";
++pub(crate) const NAV_AGENTKIT: &str = "shell-nav-agentkit";
+ 
+ /// Memoized narrow titlebar tabs trigger while the tabs drawer is closed, keyed on active tab
+ /// identity/title/status/avatar, visible tab count, palette, readability, scale, touch, and locale.
+@@ -133,7 +134,7 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
+     // Consolidated navigation searches inline on Home (`titlebar.tsx`, #64668).
+     let proto = s.settings.navigation_prototype();
+     let search = (!proto).then(|| search_button(p));
+-    let nav = row().key("titlebar-nav").gap(2.0).mr(-2.0).center_y().child(home_button(s, p)).children(search).child(automations_button(s, p));
++    let nav = row().key("titlebar-nav").gap(2.0).mr(-2.0).center_y().child(home_button(s, p)).children(search).child(automations_button(s, p)).child(agentkit_button(s, p));
+     let pinned_bar = super::sidebar::pinned_area::horizontal(s, p);
+     // Under Settings › Group tabs each project's or server's tabs stand together, the tabs with
+     // no project after them (`grouped.horizontal()`, `titlebar.tsx:922`), a 16 × 1 divider
+@@ -232,6 +233,14 @@ fn automations_button(s: &App, p: &Pal) -> El {
+         .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
+ }
+ 
++fn agentkit_button(s: &App, p: &Pal) -> El {
++    let open = *s.route == Route::MultiAgents && !s.settings_open();
++    nav_button(p, "titlebar-multi-agents", "Multi Agents", &ic::CUBE, open)
++        .help("Multi Agents")
++        .matched(NAV_AGENTKIT).matched_crop().motion(GLIDE)
++        .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::agentkit::toggle(s, tx))
++}
++
+ fn search_button(p: &Pal) -> El {
+     nav_button(p, "search", t!("command.session.search"), &ic::MAGNIFYING_GLASS, false)
+         .help(t!("command.session.search")).help_keys(crate::keymap::Bind::SessionSearch.keycaps())
+diff --git a/apps/desktop/src/stories/scenes.rs b/apps/desktop/src/stories/scenes.rs
+index 742d4a7..9710921 100644
+--- a/apps/desktop/src/stories/scenes.rs
++++ b/apps/desktop/src/stories/scenes.rs
+@@ -109,6 +109,8 @@ const ORDER: &[&str] = &[
+     "queue-question-3",
+     "queue-question-morph",
+     "draft",
++    "multi-agents",
++    "multi-agents-sidebar",
+     "settings",
+     "settings-sidebar-closed",
+     "question",
+@@ -189,6 +191,19 @@ rune_register::register!(SCENE_LIST: Scene = [
+         *s.fixture_run.playback = [(5.6, "session.inbox.delivered".into(), next("steer")), (6.6, "session.inbox.delivered".into(), next("queue")), (7.6, "session.inbox.delivered".into(), next("queue"))].into();
+     }),
+     ("draft", |s| { s.open_draft_tab(); }),
++    // oobliterated Multi Agents: an in-memory AgentKit team seeded with an Orchestrator + workers.
++    ("multi-agents", |s| {
++        s.close_settings();
++        *s.route = crate::Route::MultiAgents;
++        crate::surfaces::agentkit::seed_demo(s);
++    }),
++    ("multi-agents-sidebar", |s| {
++        s.close_settings();
++        *s.route = crate::Route::MultiAgents;
++        side_tabs(s);
++        *s.sidebar_open = true;
++        crate::surfaces::agentkit::seed_demo(s);
++    }),
+     ("settings", |s| { open_settled(s); s.open_settings(); }),
+     // The storybook (⌘⇧D)'s stories are scenes too, under their paths ("Timeline/Send"):
+     // `--playground PATH [--variant NAME]` opens one with its motion playing (`stories/mod.rs`).
+diff --git a/apps/desktop/src/stories/shell/history.rs b/apps/desktop/src/stories/shell/history.rs
+index dbf8f14..2c59a3f 100644
+--- a/apps/desktop/src/stories/shell/history.rs
++++ b/apps/desktop/src/stories/shell/history.rs
+@@ -29,6 +29,7 @@ pub fn view(s: &App, p: &Pal) -> El {
+         let name = match &place.route {
+             Route::Home => "Home".to_owned(),
+             Route::Automations => "Automations".to_owned(),
++            Route::MultiAgents => "Multi Agents".to_owned(),
+             Route::Draft(_) => "New session".to_owned(),
+             Route::Session { id, .. } => s.session(id).map_or_else(|| id.clone(), |x| x.title.chars().take(18).collect()),
+         };
+diff --git a/apps/desktop/src/stories/shell/project.rs b/apps/desktop/src/stories/shell/project.rs
+index 8d98198..28faba3 100644
+--- a/apps/desktop/src/stories/shell/project.rs
++++ b/apps/desktop/src/stories/shell/project.rs
+@@ -97,6 +97,7 @@ fn story_view(s: &App, p: &Pal) -> El {
+         Route::Session { id, .. } => view::session_page(s, p, id),
+         Route::Home => view::home(s, p, [panel_w, 0.0], [0.0, 0.0]),
+         Route::Automations => crate::automations::view::page(s, p, [panel_w, 0.0]),
++        Route::MultiAgents => crate::surfaces::agentkit::view::page(s, p, [panel_w, 0.0]),
+     };
+     row()
+         .key("story-open-project")
+diff --git a/apps/desktop/src/surfaces/agentkit/mod.rs b/apps/desktop/src/surfaces/agentkit/mod.rs
+new file mode 100644
+index 0000000..2bfedc4
+--- /dev/null
++++ b/apps/desktop/src/surfaces/agentkit/mod.rs
+@@ -0,0 +1,569 @@
++//! oobliterated Multi Agents (AgentKit) surface.
++//!
++//! The fork's `apps/desktop/src/surfaces/agentkit/*` reconstructs the Windows Multi Agents screen:
++//! a grid of agent chat panes per team (Orchestrator + workers), the Tasks / Agents / Browser /
++//! Settings tabs, the built-in layouts, and the in-process `agentkit-engine` actor that owns the
++//! SQLite database, the run queue and the loopback MCP server.
++
++#![forbid(unsafe_code)]
++
++pub mod view;
++
++use std::collections::{BTreeMap, HashMap};
++
++use agentkit_engine::model::AgentRole;
++use agentkit_engine::{Db, Engine, EngineConfig, EngineSnapshot, ThreadItemRow};
++use opencode_kernel::{CommandEntry, Feature, KernelBuilder, Slot};
++use rune::{TextEdit, Tx};
++use serde_json::Value;
++
++use crate::{App, Route};
++
++pub(crate) static AGENTKIT: Slot<State> = Slot::new();
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum Tab {
++    #[default]
++    Teams,
++    Tasks,
++    Agents,
++    Browser,
++    Settings,
++}
++
++impl Tab {
++    pub const ALL: [Tab; 5] = [Tab::Teams, Tab::Tasks, Tab::Agents, Tab::Browser, Tab::Settings];
++
++    pub fn label(self) -> &'static str {
++        match self {
++            Tab::Teams => "Teams",
++            Tab::Tasks => "Tasks",
++            Tab::Agents => "Agents",
++            Tab::Browser => "Browser",
++            Tab::Settings => "Settings",
++        }
++    }
++}
++
++/// The fork's built-in layouts (`builtin.boss_left`, `builtin.boss_top`, `builtin.focus_boss`,
++/// `builtin.even_grid`, `builtin.cascade`).
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum Layout {
++    #[default]
++    BossLeft,
++    BossTop,
++    FocusBoss,
++    EvenGrid,
++    Cascade,
++}
++
++impl Layout {
++    pub const ALL: [Layout; 5] = [Layout::BossLeft, Layout::BossTop, Layout::FocusBoss, Layout::EvenGrid, Layout::Cascade];
++
++    pub fn id(self) -> &'static str {
++        match self {
++            Layout::BossLeft => "builtin.boss_left",
++            Layout::BossTop => "builtin.boss_top",
++            Layout::FocusBoss => "builtin.focus_boss",
++            Layout::EvenGrid => "builtin.even_grid",
++            Layout::Cascade => "builtin.cascade",
++        }
++    }
++
++    pub fn label(self) -> &'static str {
++        match self {
++            Layout::BossLeft => "Boss Left",
++            Layout::BossTop => "Boss Top",
++            Layout::FocusBoss => "Focus Boss",
++            Layout::EvenGrid => "Even Grid",
++            Layout::Cascade => "Cascade",
++        }
++    }
++}
++
++pub struct State {
++    pub engine: Option<Engine>,
++    pub start_attempted: bool,
++    pub error: Option<String>,
++    pub snapshot: Option<EngineSnapshot>,
++    pub workspaces: Vec<Value>,
++    pub agents: Vec<Value>,
++    pub chats: Vec<Value>,
++    pub tasks: Vec<Value>,
++    /// Thread items per chat thread, refreshed incrementally by `agentkit_thread_rev`.
++    pub items: HashMap<String, Vec<ThreadItemRow>>,
++    pub revs: HashMap<String, i64>,
++    pub tab: Tab,
++    pub layout: Layout,
++    /// The maximized pane's chat thread id (`Maximize pane` / `Dock Back`).
++    pub focused: Option<String>,
++    pub team: Option<String>,
++    /// Per-thread composer edits.
++    pub composers: HashMap<String, TextEdit>,
++    pub new_team_name: TextEdit,
++    pub new_team_root: TextEdit,
++    pub new_agent_name: TextEdit,
++    pub new_agent_purpose: TextEdit,
++    pub note: TextEdit,
++    pub show_new_team: bool,
++    pub show_new_agent: bool,
++    pub max_visible: usize,
++    /// Engine mode: `false` = Offline Test Mode (Free), `true` = Live AI.
++    pub live: bool,
++    pub polled_at: f64,
++    pub wake: Option<f64>,
++    pub status: Option<String>,
++}
++
++impl Default for State {
++    fn default() -> Self {
++        State {
++            engine: None,
++            start_attempted: false,
++            error: None,
++            snapshot: None,
++            workspaces: Vec::new(),
++            agents: Vec::new(),
++            chats: Vec::new(),
++            tasks: Vec::new(),
++            items: HashMap::new(),
++            revs: HashMap::new(),
++            tab: Tab::default(),
++            layout: Layout::default(),
++            focused: None,
++            team: None,
++            composers: HashMap::new(),
++            new_team_name: TextEdit::default(),
++            new_team_root: TextEdit::default(),
++            new_agent_name: TextEdit::default(),
++            new_agent_purpose: TextEdit::default(),
++            note: TextEdit::default(),
++            show_new_team: false,
++            show_new_agent: false,
++            max_visible: 6,
++            live: false,
++            polled_at: 0.0,
++            wake: None,
++            status: None,
++        }
++    }
++}
++
++impl State {
++    pub fn composer(&mut self, thread_id: &str) -> &mut TextEdit {
++        self.composers.entry(thread_id.to_owned()).or_default()
++    }
++
++    pub fn agent(&self, id: &str) -> Option<&Value> {
++        self.agents.iter().find(|a| a["id"].as_str() == Some(id))
++    }
++
++    pub fn agent_name(&self, id: &str) -> String {
++        self.agent(id).and_then(|a| a["name"].as_str()).unwrap_or("Agent").to_owned()
++    }
++
++    pub fn chat(&self, id: &str) -> Option<&Value> {
++        self.chats.iter().find(|c| c["id"].as_str() == Some(id))
++    }
++
++    /// The chats of the selected team, the Orchestrator's home chat first.
++    pub fn team_chats(&self) -> Vec<&Value> {
++        let team = self.team.as_deref();
++        let mut rows: Vec<&Value> = self
++            .chats
++            .iter()
++            .filter(|c| c["deletedAtUnixMs"].is_null())
++            .filter(|c| match team {
++                Some(ws) => c["workspaceId"].as_str() == Some(ws),
++                None => true,
++            })
++            .collect();
++        rows.sort_by_key(|c| {
++            let role = c["agentId"].as_str().and_then(|id| self.agent(id)).and_then(|a| a["role"].as_str()).unwrap_or("worker");
++            let boss = if role == "orchestrator" { 0 } else { 1 };
++            (boss, c["createdAtUnixMs"].as_i64().unwrap_or(0))
++        });
++        rows
++    }
++
++    pub fn team_name(&self, id: &str) -> String {
++        self.workspaces
++            .iter()
++            .find(|w| w["id"].as_str() == Some(id))
++            .and_then(|w| w["displayName"].as_str())
++            .unwrap_or("Team")
++            .to_owned()
++    }
++}
++
++fn start_engine(st: &mut State, memory: bool) {
++    if st.engine.is_some() {
++        return;
++    }
++    st.start_attempted = true;
++    let db = if memory { Db::open_in_memory() } else { Db::open_default() };
++    match db {
++        Ok(db) => match Engine::start(db, EngineConfig::default()) {
++            Ok(engine) => {
++                st.engine = Some(engine);
++                st.error = None;
++            }
++            Err(err) => st.error = Some(err.to_string()),
++        },
++        Err(err) => st.error = Some(err.to_string()),
++    }
++}
++
++/// Poll the engine while the surface is open: snapshot, teams (workspaces/agents/chats), tasks and
++/// each visible thread's items. Returns whether anything visible changed.
++pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
++    let open = *s.route == Route::MultiAgents && !s.settings_open();
++    if !open {
++        let st = s.kernel.slots.get_mut(&AGENTKIT);
++        if st.wake.take().is_some() {
++            return false;
++        }
++        return false;
++    }
++    let due = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        match st.wake {
++            Some(due) if now + 1e-6 < due => false,
++            _ => true,
++        }
++    };
++    if !due {
++        return false;
++    }
++    let mut changed = false;
++    let memory = !s.live();
++    {
++        let st = s.kernel.slots.get_mut(&AGENTKIT);
++        if st.engine.is_none() && !st.start_attempted {
++            start_engine(st, memory);
++            changed = true;
++        }
++    }
++    let fetched = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        let Some(engine) = st.engine.as_ref() else {
++            drop(st);
++            let st = s.kernel.slots.get_mut(&AGENTKIT);
++            st.polled_at = now;
++            st.wake = Some(now + 0.5);
++            tx.wake_at(now + 0.5);
++            return changed;
++        };
++        let snapshot = engine.snapshot().ok();
++        let teams = engine.teams().ok();
++        let tasks = engine.tasks(None).ok();
++        let mut want: Vec<(String, i64)> = Vec::new();
++        if let Some(teams) = &teams {
++            if let Some(chats) = teams["chats"].as_array() {
++                for chat in chats {
++                    if !chat["deletedAtUnixMs"].is_null() {
++                        continue;
++                    }
++                    if let (Some(ws), Some(t)) = (st.team.as_deref(), chat["workspaceId"].as_str()) {
++                        if ws != t {
++                            continue;
++                        }
++                    }
++                    if let Some(id) = chat["id"].as_str() {
++                        let rev = st.revs.get(id).copied().unwrap_or(-1);
++                        want.push((id.to_owned(), rev));
++                    }
++                }
++            }
++        }
++        let mut deltas: BTreeMap<String, (i64, Vec<ThreadItemRow>)> = BTreeMap::new();
++        for (id, rev) in want {
++            if let Ok(value) = engine.thread_items(&id, rev) {
++                if let Ok(delta) = serde_json::from_value::<agentkit_engine::model::ThreadItemsDelta>(value) {
++                    if delta.rev > rev || !delta.items.is_empty() {
++                        deltas.insert(id, (delta.rev, delta.items));
++                    }
++                }
++            }
++        }
++        (snapshot, teams, tasks, deltas)
++    };
++    let (snapshot, teams, tasks, deltas) = fetched;
++    {
++        let st = s.kernel.slots.get_mut(&AGENTKIT);
++        if let Some(snapshot) = snapshot {
++            let rev_changed = st.snapshot.as_ref().map(|old| old.rev) != Some(snapshot.rev);
++            if rev_changed {
++                changed = true;
++            }
++            st.snapshot = Some(snapshot);
++        }
++        if let Some(teams) = teams {
++            let next_ws = teams["workspaces"].as_array().cloned().unwrap_or_default();
++            let next_agents = teams["agents"].as_array().cloned().unwrap_or_default();
++            let next_chats = teams["chats"].as_array().cloned().unwrap_or_default();
++            if st.workspaces != next_ws || st.agents != next_agents || st.chats != next_chats {
++                changed = true;
++            }
++            st.workspaces = next_ws;
++            st.agents = next_agents;
++            st.chats = next_chats;
++            if st.team.is_none() || !st.workspaces.iter().any(|w| w["id"].as_str() == st.team.as_deref()) {
++                st.team = st.workspaces.first().and_then(|w| w["id"].as_str()).map(str::to_owned);
++            }
++        }
++        if let Some(tasks) = tasks {
++            let next = tasks.as_array().cloned().unwrap_or_default();
++            if st.tasks != next {
++                changed = true;
++            }
++            st.tasks = next;
++        }
++        for (id, (rev, items)) in deltas {
++            if !items.is_empty() {
++                let entry = st.items.entry(id.clone()).or_default();
++                for item in items {
++                    if let Some(existing) = entry.iter_mut().find(|row| row.item_id == item.item_id) {
++                        *existing = item;
++                    } else {
++                        entry.push(item);
++                    }
++                }
++                entry.sort_by_key(|row| row.position);
++                changed = true;
++            }
++            st.revs.insert(id, rev);
++            changed = true;
++        }
++        st.polled_at = now;
++        st.wake = Some(now + 0.35);
++    }
++    tx.wake_at(now + 0.35);
++    changed
++}
++
++/// Send the composer's text to a thread, clearing the composer.
++pub fn send(s: &mut App, tx: &mut Tx, thread_id: &str) {
++    let text = {
++        let st = s.kernel.slots.get_mut(&AGENTKIT);
++        let text = st.composer(thread_id).text.trim().to_owned();
++        if text.is_empty() {
++            return;
++        }
++        st.composer(thread_id).replace_text("");
++        text
++    };
++    let st = s.kernel.slots.untracked(&AGENTKIT);
++    let Some(engine) = st.engine.as_ref() else {
++        return;
++    };
++    match engine.enqueue_prompt(thread_id, &text, agentkit_engine::model::PromptSource::User) {
++        Ok(_) => {
++            let st = s.kernel.slots.get_mut(&AGENTKIT);
++            st.status = None;
++            st.wake = Some(0.0);
++        }
++        Err(err) => {
++            let st = s.kernel.slots.get_mut(&AGENTKIT);
++            st.status = Some(format!("Could not send: {err}"));
++        }
++    }
++    tx.instant();
++}
++
++pub fn create_team(s: &mut App, tx: &mut Tx) {
++    let (name, root) = {
++        let st = s.kernel.slots.get_mut(&AGENTKIT);
++        let name = st.new_team_name.text.trim().to_owned();
++        let root = st.new_team_root.text.trim().to_owned();
++        (name, root)
++    };
++    if name.is_empty() || root.is_empty() {
++        return;
++    }
++    let harness = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        if st.live { Some("freebuff") } else { None }
++    };
++    let result = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        let Some(engine) = st.engine.as_ref() else { return };
++        engine.create_team(&name, &root, harness, None)
++    };
++    let st = s.kernel.slots.get_mut(&AGENTKIT);
++    match result {
++        Ok(value) => {
++            if let Some(id) = value["workspace"]["id"].as_str() {
++                st.team = Some(id.to_owned());
++            }
++            st.new_team_name.replace_text("");
++            st.new_team_root.replace_text("");
++            st.show_new_team = false;
++            st.status = None;
++            st.wake = Some(0.0);
++        }
++        Err(err) => st.status = Some(err.to_string()),
++    }
++    tx.instant();
++}
++
++pub fn add_agent(s: &mut App, tx: &mut Tx) {
++    let (name, purpose) = {
++        let st = s.kernel.slots.get_mut(&AGENTKIT);
++        (st.new_agent_name.text.trim().to_owned(), st.new_agent_purpose.text.trim().to_owned())
++    };
++    let (team, harness) = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        (st.team.clone(), if st.live { Some("freebuff") } else { None })
++    };
++    let Some(team) = team else { return };
++    if name.is_empty() {
++        return;
++    }
++    let result = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        let Some(engine) = st.engine.as_ref() else { return };
++        engine.add_agent(&team, &name, Some(AgentRole::Worker), &purpose, "", harness, None)
++    };
++    let st = s.kernel.slots.get_mut(&AGENTKIT);
++    match result {
++        Ok(_) => {
++            st.new_agent_name.replace_text("");
++            st.new_agent_purpose.replace_text("");
++            st.show_new_agent = false;
++            st.status = None;
++            st.wake = Some(0.0);
++        }
++        Err(err) => st.status = Some(err.to_string()),
++    }
++    tx.instant();
++}
++
++pub fn open(s: &mut App, tx: &mut Tx) {
++    s.close_settings();
++    if let Some(cur) = s.current_tab() {
++        *s.gestures.home_return_tab = Some(cur);
++    }
++    *s.route = Route::MultiAgents;
++    let memory = !s.live();
++    let st = s.kernel.slots.get_mut(&AGENTKIT);
++    if st.engine.is_none() && !st.start_attempted {
++        start_engine(st, memory);
++    }
++    st.wake = Some(0.0);
++    tx.instant();
++}
++
++pub fn toggle(s: &mut App, tx: &mut Tx) {
++    s.close_settings();
++    if *s.route == Route::MultiAgents {
++        if let Some(uid) = s.gestures.home_return_tab.take()
++            && s.tabs.iter().any(|tab| tab.uid() == uid && s.tab_visible(tab))
++        {
++            s.select_tab(&uid, tx);
++            return;
++        }
++        s.go_home(tx);
++        return;
++    }
++    open(s, tx);
++}
++
++/// Seed an in-memory demo team for the `multi-agents` scene (headless screenshots).
++pub fn seed_demo(s: &mut App) {
++    let memory = !s.live();
++    let st = s.kernel.slots.get_mut(&AGENTKIT);
++    start_engine(st, memory);
++    let seeded = {
++        let st = s.kernel.slots.untracked(&AGENTKIT);
++        let Some(engine) = st.engine.as_ref() else { return };
++        let existing = engine.teams().ok();
++        let empty = existing
++            .as_ref()
++            .and_then(|t| t["workspaces"].as_array().map(|w| w.is_empty()))
++            .unwrap_or(true);
++        if empty {
++            if let Ok(team) = engine.create_team("Shopping List", "/tmp/agentkit-demo", None, None) {
++                let orch_id = team["agent"]["id"].as_str().unwrap_or_default().to_owned();
++                let orch_chat = team["chat"]["id"].as_str().unwrap_or_default().to_owned();
++                let team_id = team["workspace"]["id"].as_str().unwrap_or_default().to_owned();
++                for (name, purpose) in [
++                    ("Frontend", "the Share button opens the dialog…"),
++                    ("Design", "Please check the share dialog at small sizes."),
++                    ("Backend", "Owns the sharing API and links."),
++                    ("Tests", "Covers the share flow end to end."),
++                ] {
++                    let _ = engine.add_agent(&team_id, name, Some(AgentRole::Worker), purpose, "", None, None);
++                }
++                let _ = engine.tool_call(
++                    "mcp__agentkit__create_task",
++                    serde_json::json!({
++                        "title": "Share dialog opens from the list header",
++                        "description": "the [Share] button opens the dialog…",
++                        "agent_id": orch_id,
++                    }),
++                    agentkit_engine::engine::context::Caller::engine_token(),
++                );
++                let _ = engine.enqueue_prompt(&orch_chat, "Add a way to share my shopping list.", agentkit_engine::model::PromptSource::User);
++            }
++        }
++        let teams = engine.teams().ok();
++        let snapshot = engine.snapshot().ok();
++        let tasks = engine.tasks(None).ok();
++        let team_id = teams
++            .as_ref()
++            .and_then(|t| t["workspaces"].as_array().and_then(|w| w.first()).and_then(|w| w["id"].as_str()))
++            .map(str::to_owned);
++        let mut items = HashMap::new();
++        let mut revs = HashMap::new();
++        if let Some(chats) = teams.as_ref().and_then(|t| t["chats"].as_array()) {
++            for chat in chats {
++                if let Some(id) = chat["id"].as_str() {
++                    if let Ok(value) = engine.thread_items(id, -1) {
++                        if let Ok(delta) = serde_json::from_value::<agentkit_engine::model::ThreadItemsDelta>(value) {
++                            revs.insert(id.to_owned(), delta.rev);
++                            items.insert(id.to_owned(), delta.items);
++                        }
++                    }
++                }
++            }
++        }
++        (team_id, teams, snapshot, tasks, items, revs)
++    };
++    let st = s.kernel.slots.get_mut(&AGENTKIT);
++    let (team_id, teams, snapshot, tasks, items, revs) = seeded;
++    if let Some(team_id) = team_id {
++        st.team = Some(team_id);
++    }
++    if let Some(teams) = teams {
++        st.workspaces = teams["workspaces"].as_array().cloned().unwrap_or_default();
++        st.agents = teams["agents"].as_array().cloned().unwrap_or_default();
++        st.chats = teams["chats"].as_array().cloned().unwrap_or_default();
++        if st.team.is_none() {
++            st.team = st.workspaces.first().and_then(|w| w["id"].as_str()).map(str::to_owned);
++        }
++    }
++    st.snapshot = snapshot;
++    st.tasks = tasks.and_then(|t| t.as_array().cloned()).unwrap_or_default();
++    st.items = items;
++    st.revs = revs;
++    st.tab = Tab::Teams;
++    st.layout = Layout::BossLeft;
++}
++
++pub struct AgentkitFeature;
++
++impl Feature<App> for AgentkitFeature {
++    fn id(&self) -> &'static str {
++        "feature.agentkit"
++    }
++
++    fn register(&self, builder: &mut KernelBuilder<App>) {
++        builder.register_slot(&AGENTKIT);
++        builder.add_command(
++            CommandEntry::<App>::new("agentkit.open", "Multi Agents", crate::commands::order::AUTOMATIONS, toggle)
++                .section("view"),
++        );
++        builder.schedule(crate::tick::stage::REACT_SHELL, "agentkit.poll", |s, now, tx| poll(s, now, tx));
++    }
++}
+diff --git a/apps/desktop/src/surfaces/agentkit/view.rs b/apps/desktop/src/surfaces/agentkit/view.rs
+new file mode 100644
+index 0000000..13f421e
+--- /dev/null
++++ b/apps/desktop/src/surfaces/agentkit/view.rs
+@@ -0,0 +1,803 @@
++//! oobliterated Multi Agents views: the teams grid (Orchestrator + worker chat panes, layouts,
++//! Dock/Maximize), and the Tasks / Agents / Browser / Settings tabs.
++
++use opencode_ui::palette::{Pal, kit};
++use opencode_ui::widgets::button;
++use rune::{Color, El, TextStyle, Tx, col, el, row, spacer, text};
++use rune_kit::{ButtonVariant, ControlSize, TextInput};
++use serde_json::Value;
++
++use crate::App;
++
++use super::{AGENTKIT, Layout, State, Tab};
++
++const TITLE: TextStyle = TextStyle::new(15.0, 560.0).lh(20.0).tracking(-0.13);
++const HEAD: TextStyle = TextStyle::new(13.0, 530.0).lh(18.0).tracking(-0.04);
++const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
++const SMALL: TextStyle = TextStyle::new(11.5, 440.0).lh(16.0).tracking(-0.02);
++const BADGE: TextStyle = TextStyle::new(10.5, 600.0).lh(14.0).tracking(0.02);
++
++fn role_label(role: &str) -> &'static str {
++    match role {
++        "orchestrator" => "Orchestrator",
++        _ => "Worker",
++    }
++}
++
++fn status_color(p: &Pal, status: &str) -> Color {
++    match status {
++        "running" => p.success,
++        "waiting" => p.warning,
++        "error" => p.danger,
++        _ => p.faint,
++    }
++}
++
++fn role_color(p: &Pal, agent: Option<&Value>) -> Color {
++    let idx = agent.and_then(|a| a["color"].as_i64()).unwrap_or(0).max(0) as usize;
++    p.avatars[idx % p.avatars.len()].0
++}
++
++pub fn page(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
++    let st = s.kernel.slots.get(&AGENTKIT);
++    let body = if st.engine.is_none() {
++        engine_waiting(s, p)
++    } else {
++        match st.tab {
++            Tab::Teams => teams_view(s, p, st, panel_sz),
++            Tab::Tasks => tasks_tab(s, p, st),
++            Tab::Agents => agents_tab(s, p, st),
++            Tab::Browser => browser_tab(s, p, st),
++            Tab::Settings => settings_tab(s, p, st),
++        }
++    };
++    col()
++        .key("agentkit-panel")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .fill(p.bg_base)
++        .child(header(s, p, st))
++        .child(el().key("agentkit-rule").w_full().h(0.5).fill(p.border_muted).a11y_hidden())
++        .children(st.status.as_ref().map(|msg| status_banner(p, msg)))
++        .child(body.grow(1.0).w_full().min_h(0.0))
++}
++
++fn status_banner(p: &Pal, msg: &str) -> El {
++    row()
++        .key("agentkit-status")
++        .w_full()
++        .px(14.0)
++        .py(6.0)
++        .fill(p.layer1)
++        .child(text(msg.to_owned()).font(SMALL).color(p.warning).wrap())
++}
++
++fn engine_waiting(s: &App, p: &Pal) -> El {
++    let st = s.kernel.slots.get(&AGENTKIT);
++    let (title, detail) = if let Some(err) = &st.error {
++        ("Multi Agents is not open.", err.clone())
++    } else if st.start_attempted {
++        ("Multi Agents is still starting.", "Opening the AgentKit engine…".to_owned())
++    } else {
++        ("Multi Agents is not open.", "Open Multi Agents to start the engine.".to_owned())
++    };
++    col()
++        .key("agentkit-waiting")
++        .w_full()
++        .h_full()
++        .center()
++        .gap(8.0)
++        .child(text(title).font(HEAD).color(p.text))
++        .child(text(detail).font(BODY).color(p.muted).wrap())
++        .child(
++            button("Try again", ButtonVariant::Neutral)
++                .control_size(ControlSize::Small)
++                .on_press(|s: &mut App, tx: &mut Tx| {
++                    let st = s.kernel.slots.get_mut(&AGENTKIT);
++                    st.start_attempted = false;
++                    st.error = None;
++                    tx.instant();
++                })
++                .build(&kit(p))
++                .key("agentkit-retry"),
++        )
++}
++
++fn chip(p: &Pal, key: String, label: String, active: bool, on_press: impl Fn(&mut App, &mut Tx) + 'static) -> El {
++    let ink = if active { p.text } else { p.muted };
++    row()
++        .key(key)
++        .role("button")
++        .label(label.clone())
++        .h(28.0)
++        .px(10.0)
++        .radius(7.0)
++        .center_y()
++        .hover(p.hover)
++        .press(p.pressed)
++        .fill(if active { p.row_active } else { Color::TRANSPARENT })
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            on_press(s, tx);
++            tx.instant();
++        })
++        .child(text(label).font(HEAD).color(ink).truncate())
++}
++
++fn header(s: &App, p: &Pal, st: &State) -> El {
++    let mut tabs = row().key("agentkit-tabs").gap(4.0).center_y();
++    for tab in Tab::ALL {
++        let active = st.tab == tab;
++        tabs = tabs.child(chip(p, format!("agentkit-tab-{}", tab.label()), tab.label().to_owned(), active, move |s, tx| {
++            s.kernel.slots.get_mut(&AGENTKIT).tab = tab;
++            tx.instant();
++        }));
++    }
++    let mut title_row = row().key("agentkit-title-row").gap(8.0).center_y().child(text("Multi Agents").font(TITLE).color(p.text));
++    if st.tab == Tab::Teams {
++        for ws in &st.workspaces {
++            let id = ws["id"].as_str().unwrap_or_default().to_owned();
++            let name = ws["displayName"].as_str().unwrap_or("Team").to_owned();
++            let active = st.team.as_deref() == Some(id.as_str());
++            let pick = id.clone();
++            title_row = title_row.child(chip(p, format!("agentkit-team-{id}"), name, active, move |s, tx| {
++                s.kernel.slots.get_mut(&AGENTKIT).team = Some(pick.clone());
++                s.kernel.slots.get_mut(&AGENTKIT).focused = None;
++                tx.instant();
++            }));
++        }
++    }
++    let right = match st.tab {
++        Tab::Teams => {
++            let mut layouts = row().key("agentkit-layouts").gap(4.0).center_y();
++            for layout in Layout::ALL {
++                let active = st.layout == layout;
++                layouts = layouts.child(chip(p, format!("agentkit-layout-{}", layout.id()), layout.label().to_owned(), active, move |s, tx| {
++                    let st = s.kernel.slots.get_mut(&AGENTKIT);
++                    st.layout = layout;
++                    st.focused = None;
++                    tx.instant();
++                }));
++            }
++            layouts
++        }
++        _ => row(),
++    };
++    row()
++        .key("agentkit-header")
++        .w_full()
++        .min_h(44.0)
++        .px(14.0)
++        .py(8.0)
++        .gap(10.0)
++        .center_y()
++        .wrap()
++        .child(title_row)
++        .child(tabs)
++        .child(spacer())
++        .child(right)
++}
++
++// ---------------------------------------------------------------------------------------------
++// Teams grid
++
++fn teams_view(s: &App, p: &Pal, st: &State, panel_sz: [f32; 2]) -> El {
++    if st.workspaces.is_empty() {
++        return new_team_prompt(s, p, st);
++    }
++    let chats = st.team_chats();
++    if chats.is_empty() {
++        return col()
++            .key("agentkit-empty-team")
++            .w_full()
++            .h_full()
++            .center()
++            .child(text("No chats in this team yet.").font(BODY).color(p.muted));
++    }
++    if let Some(focused) = st.focused.as_deref() {
++        if let Some(chat) = chats.iter().find(|c| c["id"].as_str() == Some(focused)) {
++            return col()
++                .key("agentkit-focus")
++                .w_full()
++                .h_full()
++                .min_h(0.0)
++                .padding(10.0)
++                .gap(8.0)
++                .child(
++                    row()
++                        .key("agentkit-focus-bar")
++                        .w_full()
++                        .gap(8.0)
++                        .center_y()
++                        .child(chip(p, "agentkit-back-to-grid".into(), "Back to grid".into(), false, |s, tx| {
++                            s.kernel.slots.get_mut(&AGENTKIT).focused = None;
++                            tx.instant();
++                        }))
++                        .child(text("Maximize pane").font(SMALL).color(p.faint)),
++                )
++                .child(pane(s, p, st, chat, true).grow(1.0));
++        }
++    }
++    let visible: Vec<&Value> = chats.iter().copied().take(st.max_visible.max(1)).collect();
++    let boss = visible.first().copied();
++    let workers: Vec<&Value> = if visible.len() > 1 { visible[1..].to_vec() } else { Vec::new() };
++    let narrow = panel_sz[0] > 0.0 && panel_sz[0] < 760.0;
++    let grid = |p: &Pal, st: &State, list: Vec<&Value>, frac: f32| -> El {
++        let mut out = row().key("agentkit-workers").w_full().grow(1.0).shrink().min_h(0.0).gap(8.0).flex_wrap().items_start();
++        let col_w = ((panel_sz[0] * frac) / 2.0 - 24.0).max(250.0);
++        let row_h = ((panel_sz[1] - 230.0) / 2.0).max(190.0);
++        for chat in list {
++            out = out.child(pane(s, p, st, chat, false).w(col_w).h(row_h).shrink_by(0.0));
++        }
++        out
++    };
++    let body = match st.layout {
++        Layout::BossLeft if !narrow => row()
++            .key("agentkit-grid")
++            .w_full()
++            .h_full()
++            .min_h(0.0)
++            .gap(8.0)
++            .children(boss.map(|b| pane(s, p, st, b, false).w((panel_sz[0] * 0.42).max(320.0)).h_full().shrink_by(0.0)))
++            .child(grid(p, st, workers, 0.58)),
++        Layout::BossTop if !narrow => col()
++            .key("agentkit-grid")
++            .w_full()
++            .h_full()
++            .min_h(0.0)
++            .gap(8.0)
++            .children(boss.map(|b| pane(s, p, st, b, false).w_full().h((panel_sz[1] * 0.4).max(220.0)).shrink_by(0.0)))
++            .child(grid(p, st, workers, 1.0)),
++        Layout::Cascade => col()
++            .key("agentkit-grid")
++            .w_full()
++            .h_full()
++            .min_h(0.0)
++            .gap(8.0)
++            .children({
++                let count = visible.len();
++                visible.into_iter().enumerate().map(move |(i, chat)| {
++                    pane(s, p, st, chat, false)
++                        .w_full()
++                        .h(160.0)
++                        .ml((i as f32 * 18.0).min(72.0))
++                        .mr(((count.saturating_sub(1) - i) as f32 * 18.0).min(72.0))
++                })
++            }),
++        _ => col()
++            .key("agentkit-grid")
++            .w_full()
++            .h_full()
++            .min_h(0.0)
++            .gap(8.0)
++            .child(grid(p, st, visible, 1.0)),
++    };
++    col()
++        .key("agentkit-teams")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .padding(10.0)
++        .gap(8.0)
++        .child(body)
++        .child(team_footer(s, p, st))
++}
++
++fn team_footer(s: &App, p: &Pal, st: &State) -> El {
++    let k = &kit(p);
++    if st.show_new_agent {
++        return row()
++            .key("agentkit-new-agent")
++            .w_full()
++            .gap(8.0)
++            .center_y()
++            .child(
++                TextInput::new(&st.new_agent_name)
++                    .placeholder("Worker name")
++                    .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&AGENTKIT).new_agent_name)
++                    .on_submit(|s, tx| super::add_agent(s, tx))
++                    .build(k)
++                    .key("agentkit-new-agent-name")
++                    .grow(1.0),
++            )
++            .child(
++                TextInput::new(&st.new_agent_purpose)
++                    .placeholder("Purpose (optional)")
++                    .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&AGENTKIT).new_agent_purpose)
++                    .on_submit(|s, tx| super::add_agent(s, tx))
++                    .build(k)
++                    .key("agentkit-new-agent-purpose")
++                    .grow(1.0),
++            )
++            .child(
++                button("Add", ButtonVariant::Neutral)
++                    .control_size(ControlSize::Small)
++                    .on_press(|s: &mut App, tx: &mut Tx| super::add_agent(s, tx))
++                    .build(k)
++                    .key("agentkit-new-agent-add"),
++            )
++            .child(
++                button("Cancel", ButtonVariant::Ghost)
++                    .control_size(ControlSize::Small)
++                    .on_press(|s: &mut App, tx: &mut Tx| {
++                        s.kernel.slots.get_mut(&AGENTKIT).show_new_agent = false;
++                        tx.instant();
++                    })
++                    .build(k)
++                    .key("agentkit-new-agent-cancel"),
++            );
++    }
++    row()
++        .key("agentkit-team-footer")
++        .w_full()
++        .gap(8.0)
++        .center_y()
++        .child(chip(p, "agentkit-add-agent".into(), "+ Add worker".into(), false, |s, tx| {
++            let st = s.kernel.slots.get_mut(&AGENTKIT);
++            st.show_new_agent = !st.show_new_agent;
++            tx.instant();
++        }))
++        .child(chip(p, "agentkit-add-team".into(), "+ New team".into(), false, |s, tx| {
++            let st = s.kernel.slots.get_mut(&AGENTKIT);
++            st.show_new_team = !st.show_new_team;
++            tx.instant();
++        }))
++        .child(spacer())
++        .child(text("Workspace Tips & Shortcuts: Drag any header · Resize any chat window · Click role badge").font(SMALL).color(p.faint).truncate())
++}
++
++fn new_team_prompt(s: &App, p: &Pal, st: &State) -> El {
++    let k = &kit(p);
++    let mut form = col()
++        .key("agentkit-new-team")
++        .w_full()
++        .max_w(460.0)
++        .gap(10.0)
++        .child(text("Describe a goal for your orchestrator").font(HEAD).color(p.text))
++        .child(text("Multi Agents is not open.").font(SMALL).color(p.faint))
++        .child(
++            TextInput::new(&st.new_team_name)
++                .placeholder("Team name")
++                .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&AGENTKIT).new_team_name)
++                .build(k)
++                .key("agentkit-new-team-name"),
++        )
++        .child(
++            TextInput::new(&st.new_team_root)
++                .placeholder("Folder (/home/you/project)")
++                .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&AGENTKIT).new_team_root)
++                .on_submit(|s, tx| super::create_team(s, tx))
++                .build(k)
++                .key("agentkit-new-team-root"),
++        )
++        .child(
++            button("Create team", ButtonVariant::Submit)
++                .control_size(ControlSize::Small)
++                .on_press(|s: &mut App, tx: &mut Tx| super::create_team(s, tx))
++                .build(k)
++                .key("agentkit-new-team-create"),
++        );
++    if st.show_new_team {
++        form = form.child(text("A workspace is one folder; each team gets a Lead Orchestrator chat.").font(SMALL).color(p.faint));
++    }
++    col().key("agentkit-empty").w_full().h_full().center().child(form)
++}
++
++fn pane(s: &App, p: &Pal, st: &State, chat: &Value, maximized: bool) -> El {
++    let tid = chat["id"].as_str().unwrap_or_default().to_owned();
++    let agent_id = chat["agentId"].as_str().unwrap_or_default();
++    let agent = st.agent(agent_id);
++    let name = st.agent_name(agent_id);
++    let role = agent.and_then(|a| a["role"].as_str()).unwrap_or("worker");
++    let status = chat["status"].as_str().unwrap_or("idle");
++    let model = chat["model"].as_str().unwrap_or_default().to_owned();
++    let color = role_color(p, agent);
++
++    let badge = row()
++        .key(format!("agentkit-role-{tid}"))
++        .role("button")
++        .label("Switch role")
++        .px(6.0)
++        .py(1.0)
++        .radius(5.0)
++        .fill(color.alpha(0.22))
++        .child(text(role_label(role)).font(BADGE).color(color));
++
++    let mut head = row()
++        .key(format!("agentkit-pane-head-{tid}"))
++        .w_full()
++        .h(36.0)
++        .px(10.0)
++        .gap(6.0)
++        .center_y()
++        .window_drag()
++        .child(badge)
++        .child(text(name).font(HEAD).color(p.text).shrink().min_w(0.0).truncate())
++        .child(el().key(format!("agentkit-status-dot-{tid}")).size(7.0, 7.0).radius(4.0).fill(status_color(p, status)))
++        .child(spacer());
++    if !maximized {
++        let focus_id = tid.clone();
++        head = head.child(chip(p, format!("agentkit-dock-{tid}"), "Maximize pane".into(), false, move |s, tx| {
++            let st = s.kernel.slots.get_mut(&AGENTKIT);
++            st.focused = Some(focus_id.clone());
++            tx.instant();
++        }));
++    } else {
++        head = head.child(chip(p, format!("agentkit-dock-back-{tid}"), "Dock Back".into(), false, |s, tx| {
++            s.kernel.slots.get_mut(&AGENTKIT).focused = None;
++            tx.instant();
++        }));
++    }
++
++    let items = st.items.get(&tid).map(Vec::as_slice).unwrap_or(&[]);
++    let mut list = col().key(format!("agentkit-items-{tid}")).w_full().gap(8.0).padding(10.0);
++    if items.is_empty() {
++        list = list.child(text("No messages yet. Describe a goal for your orchestrator.").font(SMALL).color(p.faint).wrap());
++    }
++    for item in items {
++        list = list.child(item_row(p, item));
++    }
++    let vp = col().w_full().grow(1.0).shrink().min_h(0.0);
++    let scrolled = session_view::scroller::scroller(format!("agentkit-scroll-{tid}")).stick_bottom().build::<App>(p, vp, list);
++
++    let k = &kit(p);
++    let send_id = tid.clone();
++    let edit_id = tid.clone();
++    let composer = TextInput::new(&st.composers.get(&tid).cloned().unwrap_or_default())
++        .placeholder("Message the orchestrator…")
++        .on_edit(move |s: &mut App| s.kernel.slots.get_mut(&AGENTKIT).composer(&edit_id))
++        .on_submit(move |s, tx| super::send(s, tx, &send_id))
++        .build(k)
++        .key(format!("agentkit-composer-{tid}"))
++        .w_full();
++    let send_btn = {
++        let id = tid.clone();
++        chip(p, format!("agentkit-send-{tid}"), "Send".into(), false, move |s, tx| {
++            super::send(s, tx, &id);
++            tx.instant();
++        })
++    };
++    col()
++        .key(format!("agentkit-pane-{tid}"))
++        .shrink()
++        .min_w(0.0)
++        .min_h(0.0)
++        .radius(10.0)
++        .fill(p.bg_base)
++        .border(0.5, p.border_muted)
++        .clip_soft(0.0)
++        .child(head)
++        .children((!model.is_empty()).then(|| {
++            row()
++                .key(format!("agentkit-pane-meta-{tid}"))
++                .w_full()
++                .px(10.0)
++                .pb(4.0)
++                .gap(6.0)
++                .center_y()
++                .child(text(format!("{model} · {status}")).font(SMALL).color(p.faint).truncate())
++        }))
++        .child(el().key(format!("agentkit-pane-rule-{tid}")).w_full().h(0.5).fill(p.border_muted).a11y_hidden())
++        .child(scrolled)
++        .child(
++            row()
++                .key(format!("agentkit-composer-row-{tid}"))
++                .w_full()
++                .px(8.0)
++                .py(8.0)
++                .gap(6.0)
++                .center_y()
++                .child(composer.grow(1.0))
++                .child(send_btn),
++        )
++}
++
++fn item_row(p: &Pal, item: &agentkit_engine::ThreadItemRow) -> El {
++    let (label, color) = match item.item_type.as_str() {
++        "prompt" => ("You", p.muted),
++        "reply" => ("Assistant", p.text),
++        "tool" => ("Tool", p.info),
++        "notice" => ("Step", p.faint),
++        "error" => ("Error", p.danger),
++        "question" => ("Question", p.warning),
++        other => (other, p.muted),
++    };
++    let text_color = if item.item_type == "error" { p.danger } else { p.text };
++    col()
++        .key(format!("agentkit-item-{}", item.item_id))
++        .w_full()
++        .gap(2.0)
++        .child(text(label).font(SMALL).color(color))
++        .child(text(item.text.clone()).font(BODY).color(text_color).w_full().wrap_anywhere().selectable(true))
++}
++
++// ---------------------------------------------------------------------------------------------
++// Tasks tab
++
++fn task_status_label(status: &str) -> &'static str {
++    match status {
++        "todo" => "To do",
++        "in_progress" => "In progress",
++        "review" => "Handed in",
++        "waiting" | "blocked" => "Waiting on you",
++        "done" => "Done",
++        _ => "Task",
++    }
++}
++
++fn tasks_tab(s: &App, p: &Pal, st: &State) -> El {
++    let groups = ["todo", "in_progress", "review", "waiting", "blocked", "done"];
++    let mut columns = row().key("agentkit-tasks").w_full().grow(1.0).shrink().min_h(0.0).gap(10.0).padding(12.0);
++    for status in groups {
++        let rows: Vec<&Value> = st.tasks.iter().filter(|t| t["status"].as_str() == Some(status)).collect();
++        if rows.is_empty() && !matches!(status, "todo" | "in_progress" | "review" | "waiting" | "done") {
++            continue;
++        }
++        let mut column = col()
++            .key(format!("agentkit-task-col-{status}"))
++            .grow(1.0)
++            .shrink()
++            .min_w(180.0)
++            .min_h(0.0)
++            .gap(6.0)
++            .child(
++                row()
++                    .w_full()
++                    .gap(6.0)
++                    .center_y()
++                    .child(text(task_status_label(status)).font(HEAD).color(p.text))
++                    .child(text(format!("{}", rows.len())).font(SMALL).color(p.faint)),
++            );
++        if rows.is_empty() {
++            column = column.child(text("Nothing here").font(SMALL).color(p.faint));
++        }
++        for task in rows {
++            let title = task["title"].as_str().unwrap_or("Task").to_owned();
++            let agent = task["assignedAgentId"].as_str().map(|id| st.agent_name(id)).unwrap_or_else(|| "Unassigned".into());
++            let mut card = col()
++                .key(format!("agentkit-task-{}", task["taskId"].as_str().unwrap_or_default()))
++                .w_full()
++                .padding(10.0)
++                .radius(8.0)
++                .fill(p.layer1)
++                .border(0.5, p.border_muted)
++                .gap(4.0)
++                .child(text(title).font(BODY).color(p.text).w_full().wrap())
++                .child(text(agent).font(SMALL).color(p.muted));
++            if let Some(summary) = task["summary"].as_str().filter(|s| !s.trim().is_empty()) {
++                card = card.child(text(summary.to_owned()).font(SMALL).color(p.faint).w_full().wrap());
++            }
++            column = column.child(card);
++        }
++        columns = columns.child(column);
++    }
++    let vp = col().w_full().grow(1.0).shrink().min_h(0.0);
++    col()
++        .key("agentkit-tasks-tab")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .gap(6.0)
++        .child(
++            row()
++                .key("agentkit-tasks-head")
++                .w_full()
++                .px(14.0)
++                .pt(10.0)
++                .gap(8.0)
++                .center_y()
++                .child(text("Tasks & File Leases").font(HEAD).color(p.text))
++                .child(text(format!("{} tasks", st.tasks.len())).font(SMALL).color(p.faint)),
++        )
++        .child(session_view::scroller::scroller("agentkit-tasks-scroll").build::<App>(p, vp, columns))
++}
++
++// ---------------------------------------------------------------------------------------------
++// Agents tab
++
++fn agents_tab(s: &App, p: &Pal, st: &State) -> El {
++    let mut list = col().key("agentkit-agents-list").w_full().gap(8.0).padding(14.0);
++    if st.agents.is_empty() {
++        list = list.child(text("No agents yet. Create a team to add its Orchestrator.").font(BODY).color(p.muted));
++    }
++    for agent in &st.agents {
++        let id = agent["id"].as_str().unwrap_or_default();
++        let name = agent["name"].as_str().unwrap_or("Agent").to_owned();
++        let role = agent["role"].as_str().unwrap_or("worker");
++        let purpose = agent["purpose"].as_str().unwrap_or_default().to_owned();
++        let model = agent["model"].as_str().unwrap_or_default().to_owned();
++        let access = agent["access"].as_str().unwrap_or("edit").to_owned();
++        let color = role_color(p, Some(agent));
++        list = list.child(
++            row()
++                .key(format!("agentkit-agent-{id}"))
++                .w_full()
++                .padding(10.0)
++                .radius(8.0)
++                .fill(p.layer1)
++                .border(0.5, p.border_muted)
++                .gap(10.0)
++                .center_y()
++                .child(el().key(format!("agentkit-agent-dot-{id}")).size(9.0, 9.0).radius(5.0).fill(color))
++                .child(
++                    col()
++                        .grow(1.0)
++                        .shrink()
++                        .min_w(0.0)
++                        .gap(2.0)
++                        .child(text(name).font(HEAD).color(p.text))
++                        .child(text(format!("{} · {} · {} · {}", role_label(role), model, access, purpose)).font(SMALL).color(p.muted).truncate()),
++                ),
++        );
++    }
++    let vp = col().w_full().grow(1.0).shrink().min_h(0.0);
++    col()
++        .key("agentkit-agents-tab")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .child(
++            row()
++                .key("agentkit-agents-head")
++                .w_full()
++                .px(14.0)
++                .pt(10.0)
++                .gap(8.0)
++                .center_y()
++                .child(text("Agents & Instructions").font(HEAD).color(p.text))
++                .child(text(format!("{} agents", st.agents.len())).font(SMALL).color(p.faint)),
++        )
++        .child(session_view::scroller::scroller("agentkit-agents-scroll").build::<App>(p, vp, list))
++}
++
++// ---------------------------------------------------------------------------------------------
++// Browser tab
++
++fn browser_tab(s: &App, p: &Pal, st: &State) -> El {
++    let sites: Vec<String> = st
++        .snapshot
++        .as_ref()
++        .map(|snap| snap.browser_sites.clone())
++        .unwrap_or_default();
++    let mut list = col().key("agentkit-browser-list").w_full().gap(8.0).padding(14.0);
++    if sites.is_empty() {
++        list = list.child(text("No browser sites yet. Agents ask before they open a website.").font(BODY).color(p.muted));
++    }
++    for site in &sites {
++        list = list.child(
++            row()
++                .key(format!("agentkit-site-{site}"))
++                .w_full()
++                .padding(10.0)
++                .radius(8.0)
++                .fill(p.layer1)
++                .border(0.5, p.border_muted)
++                .child(text(site.clone()).font(BODY).color(p.text)),
++        );
++    }
++    col()
++        .key("agentkit-browser-tab")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .child(
++            row()
++                .key("agentkit-browser-head")
++                .w_full()
++                .px(14.0)
++                .pt(10.0)
++                .gap(8.0)
++                .center_y()
++                .child(text("Browser").font(HEAD).color(p.text))
++                .child(text("Allowed sites for agent browser tools").font(SMALL).color(p.faint)),
++        )
++        .child(list)
++}
++
++// ---------------------------------------------------------------------------------------------
++// Settings tab
++
++fn settings_tab(s: &App, p: &Pal, st: &State) -> El {
++    let k = &kit(p);
++    let mode_row = row()
++        .key("agentkit-engine-mode")
++        .w_full()
++        .gap(8.0)
++        .center_y()
++        .child(text("Engine Mode").font(HEAD).color(p.text))
++        .child(chip(p, "agentkit-mode-offline".into(), "Offline Test Mode (Free)".into(), !st.live, |s, tx| {
++            s.kernel.slots.get_mut(&AGENTKIT).live = false;
++            tx.instant();
++        }))
++        .child(chip(p, "agentkit-mode-live".into(), "Live AI".into(), st.live, |s, tx| {
++            s.kernel.slots.get_mut(&AGENTKIT).live = true;
++            tx.instant();
++        }));
++    let note_row = row()
++        .key("agentkit-note-row")
++        .w_full()
++        .gap(8.0)
++        .center_y()
++        .child(
++            TextInput::new(&st.note)
++                .placeholder("Something to remember")
++                .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&AGENTKIT).note)
++                .build(k)
++                .key("agentkit-note-input")
++                .grow(1.0),
++        )
++        .child(
++            button("Save note", ButtonVariant::Neutral)
++                .control_size(ControlSize::Small)
++                .on_press(|s: &mut App, tx: &mut Tx| {
++                    let st = s.kernel.slots.get_mut(&AGENTKIT);
++                    let note = st.note.text.trim().to_owned();
++                    if note.is_empty() {
++                        return;
++                    }
++                    let result = match st.engine.as_ref() {
++                        Some(engine) => engine.remember("user", "user", &note),
++                        None => return,
++                    };
++                    match result {
++                        Ok(_) => {
++                            let st = s.kernel.slots.get_mut(&AGENTKIT);
++                            st.note.replace_text("");
++                            st.status = None;
++                            st.wake = Some(0.0);
++                        }
++                        Err(err) => s.kernel.slots.get_mut(&AGENTKIT).status = Some(err.to_string()),
++                    }
++                    tx.instant();
++                })
++                .build(k)
++                .key("agentkit-note-save"),
++        );
++    let info = match &st.snapshot {
++        Some(snap) => format!(
++            "Engine rev {} · {} queued · max {} concurrent runs · MCP port {}",
++            snap.rev, snap.queued_prompts, snap.max_concurrent_runs, snap.mcp_port
++        ),
++        None => "Engine not answering yet".to_owned(),
++    };
++    let mut max_chats = row().key("agentkit-max-chats").w_full().gap(8.0).center_y().child(text("Max Visible Chats").font(HEAD).color(p.text));
++    for n in [4usize, 6, 8, 12] {
++        max_chats = max_chats.child(chip(p, format!("agentkit-max-{n}"), n.to_string(), st.max_visible == n, move |s, tx| {
++            s.kernel.slots.get_mut(&AGENTKIT).max_visible = n;
++            tx.instant();
++        }));
++    }
++    col()
++        .key("agentkit-settings-tab")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .padding(16.0)
++        .gap(14.0)
++        .child(text("Settings").font(TITLE).color(p.text))
++        .child(mode_row)
++        .child(
++            text(
++                if st.live {
++                    "Live AI uses the Freebuff wire and configured CLI harnesses."
++                } else {
++                    "Simulates agent replies locally at $0 cost."
++                },
++            )
++            .font(SMALL)
++            .color(p.muted),
++        )
++        .child(max_chats)
++        .child(text("Workspace Tips & Shortcuts").font(HEAD).color(p.text))
++        .child(
++            col()
++                .gap(2.0)
++                .child(text("Drag any header — move a chat window anywhere").font(SMALL).color(p.muted))
++                .child(text("Double-click name — rename the lead or a worker").font(SMALL).color(p.muted))
++                .child(text("Click role badge — switch role or Auto (lead decides)").font(SMALL).color(p.muted))
++                .child(text("Dock / Dock Back / Maximize pane / Back to grid").font(SMALL).color(p.muted)),
++        )
++        .child(text("Shared Memory").font(HEAD).color(p.text))
++        .child(note_row)
++        .child(text(info).font(SMALL).color(p.faint))
++}
+diff --git a/apps/desktop/src/surfaces/automations/source.rs b/apps/desktop/src/surfaces/automations/source.rs
+index 09e7cac..5ce371f 100644
+--- a/apps/desktop/src/surfaces/automations/source.rs
++++ b/apps/desktop/src/surfaces/automations/source.rs
+@@ -551,7 +551,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
+     let active_dir = match &*s.route {
+         Route::Session { id, .. } => s.session_untracked(id).map(|i| i.directory.clone()),
+         Route::Draft(_) => Some(s.draft_dir().to_owned()),
+-        Route::Home | Route::Automations => None,
++        Route::Home | Route::Automations | Route::MultiAgents => None,
+     };
+     let active_srv = crate::servers::runtime::active(s).clone();
+     // Probe at most one already-warm location per server when Automations opens (return tab or
+diff --git a/apps/desktop/src/surfaces/mod.rs b/apps/desktop/src/surfaces/mod.rs
+index ef90b89..31a689d 100644
+--- a/apps/desktop/src/surfaces/mod.rs
++++ b/apps/desktop/src/surfaces/mod.rs
+@@ -1,3 +1,4 @@
++pub mod agentkit;
+ pub mod automations;
+ pub mod browser;
+ pub mod code_view;
+diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
+index 3ef9a77..2a1af26 100644
+--- a/apps/desktop/src/surfaces/updater.rs
++++ b/apps/desktop/src/surfaces/updater.rs
+@@ -160,12 +160,12 @@ pub fn check_with_dialog(s: &mut App) {
+         let ok_title = msg("dialog.upToDate.title", "No Updates");
+         let ok_msg = msg("dialog.upToDate.message", "You're up to date.");
+         let installed_title = msg("section.title", "Updates");
+-        let installed_tpl = msg("toast.installed.description", "Version {{version}} is installed. It will run the next time you open OpenCode.");
++        let installed_tpl = msg("toast.installed.description", "Version {{version}} is installed. It will run the next time you open oobliterated.");
+         let ready_title = msg("dialog.ready.title", "Update Ready");
+         let ready_tpl = msg("dialog.ready.message", "Update {{version}} downloaded. Restart now?");
+         let avail_title = msg("dialog.available.title", "Update Available");
+-        let avail_tpl = msg("dialog.available.message", "OpenCode {{version}} is available to download.");
+-        let download_label = msg("action.download", "Download OpenCode");
++        let avail_tpl = msg("dialog.available.message", "oobliterated {{version}} is available to download.");
++        let download_label = msg("action.download", "Download oobliterated");
+         let restart_label = msg("dialog.restart", "Restart");
+         let later_label = msg("dialog.later", "Later");
+         let waker = (*s.waker).clone();
+diff --git a/apps/desktop/src/surfaces/updater_progress.rs b/apps/desktop/src/surfaces/updater_progress.rs
+index aadfe39..ea69d1e 100644
+--- a/apps/desktop/src/surfaces/updater_progress.rs
++++ b/apps/desktop/src/surfaces/updater_progress.rs
+@@ -247,7 +247,7 @@ pub(crate) fn summary(app: &App) -> Option<String> {
+     let version_label = if version.is_empty() {
+         String::new()
+     } else {
+-        msg("toast.staging.description", "OpenCode {{version}}").replace("{{version}}", version)
++        msg("toast.staging.description", "oobliterated {{version}}").replace("{{version}}", version)
+     };
+     let with_version = |prefix: String| {
+         if version_label.is_empty() {
+@@ -297,20 +297,20 @@ fn progress_entry(app: &App) -> Entry {
+             };
+             let fraction = p.fraction().unwrap_or(0.0);
+             let line = line.replace("{{done}}", &megabytes(p.downloaded)).replace("{{total}}", &megabytes(p.total)).replace("{{percent}}", &percent(fraction));
+-            (named("toast.downloading.title", "Downloading OpenCode {{version}}…"), Some(line), Some(fraction as f32))
++            (named("toast.downloading.title", "Downloading oobliterated {{version}}…"), Some(line), Some(fraction as f32))
+         }
+         Some(p) if matches!(p.phase, StagePhase::Patching | StagePhase::Unpacking) => {
+             let fraction = p.fraction();
+             let line = match fraction {
+-                Some(f) => msg("toast.applying.description", "OpenCode {{version}} · {{percent}}%").replace("{{version}}", version).replace("{{percent}}", &percent(f)),
+-                None => named("toast.staging.description", "OpenCode {{version}}"),
++                Some(f) => msg("toast.applying.description", "oobliterated {{version}} · {{percent}}%").replace("{{version}}", version).replace("{{percent}}", &percent(f)),
++                None => named("toast.staging.description", "oobliterated {{version}}"),
+             };
+             (msg("toast.applying.title", "Applying update…"), Some(line), fraction.map(|f| f as f32))
+         }
+         Some(p) if p.phase == StagePhase::Verifying => {
+-            (msg("toast.verifying.title", "Verifying update…"), Some(named("toast.staging.description", "OpenCode {{version}}")), None)
++            (msg("toast.verifying.title", "Verifying update…"), Some(named("toast.staging.description", "oobliterated {{version}}")), None)
+         }
+-        _ => (named("toast.downloading.title", "Downloading OpenCode {{version}}…"), None, None),
++        _ => (named("toast.downloading.title", "Downloading oobliterated {{version}}…"), None, None),
+     };
+     Entry { loading: true, progress, ..Entry::new(title, description, true) }
+ }
+@@ -350,29 +350,29 @@ fn result_entry(app: &App, view: StateView) -> Option<(Entry, Option<f64>, bool)
+     let later = || button(msg("dialog.later", "Later"), "toast-update-later", false, UpdateButton::Later);
+     Some(match view.phase {
+         "up-to-date" => {
+-            let description = msg("toast.latest.description", "You're running the latest version of OpenCode.").replace("{{version}}", &super::display_version(app));
++            let description = msg("toast.latest.description", "You're running the latest version of oobliterated.").replace("{{version}}", &super::display_version(app));
+             let entry = Entry { icon: Some(&rune_theme_opencode::icons::CIRCLE_CHECK), ..Entry::new(msg("toast.latest.title", "You're up to date"), Some(description), false) };
+             (entry, Some(status_toast::DURATION), false)
+         }
+         "ready" => {
+-            let description = msg("toast.ready.description", "OpenCode {{version}} is ready to install").replace("{{version}}", &version);
++            let description = msg("toast.ready.description", "oobliterated {{version}} is ready to install").replace("{{version}}", &version);
+             let buttons = vec![button(msg("toast.restartNow", "Restart Now"), "toast-update-restart", true, UpdateButton::Restart), later()];
+             (Entry { buttons, ..Entry::new(msg("dialog.ready.title", "Update Ready"), Some(description), true) }, None, false)
+         }
+         "download-required" => {
+-            let description = msg("dialog.available.message", "OpenCode {{version}} is available to download.").replace("{{version}}", &version);
+-            let buttons = vec![button(msg("action.download", "Download OpenCode"), "toast-update-download", true, UpdateButton::Download), later()];
++            let description = msg("dialog.available.message", "oobliterated {{version}} is available to download.").replace("{{version}}", &version);
++            let buttons = vec![button(msg("action.download", "Download oobliterated"), "toast-update-download", true, UpdateButton::Download), later()];
+             (Entry { buttons, ..Entry::new(msg("dialog.available.title", "Update Available"), Some(description), true) }, None, false)
+         }
+         "installed" => {
+-            let description = msg("toast.installed.description", "Version {{version}} is installed. It will run the next time you open OpenCode.").replace("{{version}}", &version);
++            let description = msg("toast.installed.description", "Version {{version}} is installed. It will run the next time you open oobliterated.").replace("{{version}}", &version);
+             (Entry::new(msg("section.title", "Updates"), Some(description), false), Some(status_toast::DURATION), false)
+         }
+         "disabled" => {
+             let description = if view.error.as_deref() == Some(opencode_feature_updater::ISOLATED) {
+                 msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).")
+             } else {
+-                msg("check.unavailable", "This build is updated outside OpenCode, for example by your package manager.")
++                msg("check.unavailable", "This build is updated outside oobliterated, for example by your package manager.")
+             };
+             (Entry::new(msg("action.unavailable", "Updates unavailable"), Some(description), false), Some(status_toast::DURATION), false)
+         }
+diff --git a/apps/desktop/src/workspace/lifecycle/keep_awake.rs b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
+index cc76208..b13eb22 100644
+--- a/apps/desktop/src/workspace/lifecycle/keep_awake.rs
++++ b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
+@@ -30,7 +30,7 @@ mod imp {
+     use super::KEEP_AWAKE;
+     use crate::App;
+ 
+-    const REASON: &str = "OpenCode active sessions";
++    const REASON: &str = "oobliterated active sessions";
+ 
+     /// Explicit lifecycle state machine for one window's system-only activity keep-awake lease.
+     #[derive(Default)]
+diff --git a/apps/desktop/src/workspace/lifecycle/restore.rs b/apps/desktop/src/workspace/lifecycle/restore.rs
+index 2cffbda..5a98d46 100644
+--- a/apps/desktop/src/workspace/lifecycle/restore.rs
++++ b/apps/desktop/src/workspace/lifecycle/restore.rs
+@@ -193,12 +193,12 @@ pub(crate) fn wrap_persist_waker(app: &App, waker: Option<rune::Waker>) -> Optio
+ 
+ /// The draft key for a desktop [`Route`]: a session's id, or a draft tab's.
+ pub fn draft_key(route: &Route) -> Option<String> {
+-    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id.clone()), Route::Home | Route::Automations => None }
++    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id.clone()), Route::Home | Route::Automations | Route::MultiAgents => None }
+ }
+ 
+ fn to_restore_route(route: &Route) -> RestoreRoute {
+     match route {
+-        Route::Home | Route::Automations => RestoreRoute::Home,
++        Route::Home | Route::Automations | Route::MultiAgents => RestoreRoute::Home,
+         Route::Draft(id) => RestoreRoute::Draft(id.clone()),
+         Route::Session { server, id } => RestoreRoute::Session { server: server.clone(), id: id.clone() },
+     }
+diff --git a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
+index d17f74a..cb656a8 100644
+--- a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
++++ b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
+@@ -213,7 +213,7 @@ impl RuneMcpHost for App {
+ 
+     fn route(&self) -> McpRoute<'_> {
+         match &*self.route {
+-            Route::Home | Route::Automations => McpRoute::Home,
++            Route::Home | Route::Automations | Route::MultiAgents => McpRoute::Home,
+             Route::Draft(id) => McpRoute::Draft(id.as_str()),
+             Route::Session { server, id } => McpRoute::Session { server, id: id.as_str() },
+         }
+diff --git a/apps/desktop/src/workspace/projects.rs b/apps/desktop/src/workspace/projects.rs
+index 7f5e1ec..0836e60 100644
+--- a/apps/desktop/src/workspace/projects.rs
++++ b/apps/desktop/src/workspace/projects.rs
+@@ -77,7 +77,7 @@ impl ProjectsHost for App {
+                     .iter()
+                     .find(|t| t.id == root && !t.is_draft() && t.server == *server)
+             }
+-            Route::Home | Route::Automations => None,
++            Route::Home | Route::Automations | Route::MultiAgents => None,
+         };
+         tab.map(crate::tabs::Tab::summary)
+     }
+@@ -100,7 +100,7 @@ impl ProjectsHost for App {
+ 
+     fn current_route(&self) -> KitRoute {
+         match &*self.route {
+-            Route::Home | Route::Automations => KitRoute::Home,
++            Route::Home | Route::Automations | Route::MultiAgents => KitRoute::Home,
+             Route::Draft(id) => KitRoute::Draft(id.clone()),
+             Route::Session { server, id } => KitRoute::Session { server: server.clone(), session_id: id.clone() },
+         }
+diff --git a/apps/desktop/src/workspace/servers/remove.rs b/apps/desktop/src/workspace/servers/remove.rs
+index e5b2ded..5496f3a 100644
+--- a/apps/desktop/src/workspace/servers/remove.rs
++++ b/apps/desktop/src/workspace/servers/remove.rs
+@@ -132,7 +132,7 @@ impl App {
+             self.nav.forget(|p| match &p.route {
+                 crate::Route::Session { server, .. } => server == key,
+                 crate::Route::Draft(id) => removed_drafts.iter().any(|d| d == id),
+-                crate::Route::Home | crate::Route::Automations => false,
++                crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => false,
+             });
+         }
+         if on_removed {
+diff --git a/apps/desktop/src/workspace/servers/runtime.rs b/apps/desktop/src/workspace/servers/runtime.rs
+index a6040e2..335699c 100644
+--- a/apps/desktop/src/workspace/servers/runtime.rs
++++ b/apps/desktop/src/workspace/servers/runtime.rs
+@@ -516,7 +516,7 @@ pub fn desired(s: &App) -> ServerKey {
+     match &*s.route {
+         Route::Session { server, .. } => server.clone(),
+         Route::Draft(id) => s.tabs.iter().find(|t| t.id == *id).map_or_else(|| crate::projects::home::server(s), |t| t.server.clone()),
+-        Route::Home | Route::Automations => crate::projects::home::server(s),
++        Route::Home | Route::Automations | Route::MultiAgents => crate::projects::home::server(s),
+     }
+ }
+ 
+diff --git a/apps/desktop/src/workspace/servers/sidecar/cli.rs b/apps/desktop/src/workspace/servers/sidecar/cli.rs
+index af7a9aa..846cc43 100644
+--- a/apps/desktop/src/workspace/servers/sidecar/cli.rs
++++ b/apps/desktop/src/workspace/servers/sidecar/cli.rs
+@@ -21,7 +21,7 @@ use opencode_servers::sidecar::ConnectMode;
+ 
+ /// Canonical internal error returned when no OpenCode CLI executable can be resolved.
+ pub(super) const ERR_CLI_NOT_FOUND: &str =
+-    "OpenCode CLI executable not found. Install OpenCode or run opencode serve --service.";
++    "oobliterated CLI executable not found. Install oobliterated or run opencode serve --service.";
+ 
+ /// The first --version after an update can take several seconds while antivirus scans it
+ /// (desktop-cli.ts:17).
 diff --git a/apps/desktop/src/workspace/servers/sidecar/freebuff_wire/device.rs b/apps/desktop/src/workspace/servers/sidecar/freebuff_wire/device.rs
 new file mode 100644
 index 0000000..d8ef08a
@@ -3429,6 +5636,47 @@ index 3e4223d..ac46e2e 100644
      let Some(m) = MANAGER.get() else { return };
      m.disposed.store(true, Ordering::Release);
      {
+diff --git a/apps/desktop/src/workspace/servers/sidecar/version_notice.rs b/apps/desktop/src/workspace/servers/sidecar/version_notice.rs
+index 176073f..275bff2 100644
+--- a/apps/desktop/src/workspace/servers/sidecar/version_notice.rs
++++ b/apps/desktop/src/workspace/servers/sidecar/version_notice.rs
+@@ -82,7 +82,7 @@ fn same_adopted(a: &AdoptedService, b: &AdoptedService) -> bool {
+ }
+ 
+ /// Canonical internal error returned when a user-triggered restart finds no bundled CLI.
+-pub(super) const ERR_NO_BUNDLED: &str = "No bundled OpenCode CLI is available to restart.";
++pub(super) const ERR_NO_BUNDLED: &str = "No bundled oobliterated CLI is available to restart.";
+ 
+ /// Typed restart failure mapped onto localized toast descriptions at render time.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+diff --git a/apps/desktop/src/workspace/system/export_logs/perf_v1.rs b/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
+index 77ec055..3078f2e 100644
+--- a/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
++++ b/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
+@@ -121,6 +121,7 @@ fn build_meta_json(app: &App, viewport: [u32; 2], dark: bool, running_plugins: u
+             Route::Draft(_) => "draft",
+             Route::Session { .. } => "session",
+             Route::Automations => "automations",
++            Route::MultiAgents => "multi-agents",
+         }
+     };
+     let window_kind = match app.window.kind {
+diff --git a/apps/desktop/src/workspace/system/install.rs b/apps/desktop/src/workspace/system/install.rs
+index 2d0121b..a96d940 100644
+--- a/apps/desktop/src/workspace/system/install.rs
++++ b/apps/desktop/src/workspace/system/install.rs
+@@ -482,9 +482,9 @@ mod dialog {
+         let title = wide(&format!("Uninstall {}", p.name()));
+         let instruction = wide(&format!("Uninstall {}?", p.name()));
+         let content = wide(&if own_data {
+-            "This removes the app and its Start menu and desktop shortcuts. Your OpenCode sessions stay on the server.".to_owned()
++            "This removes the app and its Start menu and desktop shortcuts. Your oobliterated sessions stay on the server.".to_owned()
+         } else {
+-            format!("This removes the app and its Start menu and desktop shortcuts. Its settings stay for the other {} installed, and your OpenCode sessions stay on the server.", p.name())
++            format!("This removes the app and its Start menu and desktop shortcuts. Its settings stay for the other {} installed, and your oobliterated sessions stay on the server.", p.name())
+         });
+         let verification = wide("Also delete my settings, tabs, drafts and caches");
+         let label = wide("Uninstall");
 diff --git a/crates/agentkit-engine/Cargo.toml b/crates/agentkit-engine/Cargo.toml
 new file mode 100644
 index 0000000..ce9ba95
@@ -6895,10 +9143,10 @@ index 0000000..51c84fd
 +}
 diff --git a/crates/agentkit-engine/src/engine.rs b/crates/agentkit-engine/src/engine.rs
 new file mode 100644
-index 0000000..4f48434
+index 0000000..dc1e007
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine.rs
-@@ -0,0 +1,703 @@
+@@ -0,0 +1,876 @@
 +//! The engine actor: one thread owns the [`Db`] and the in-memory run state.
 +//!
 +//! UI and MCP callers send an [`EngineCommand`] over an mpsc channel and wait for a
@@ -7083,6 +9331,33 @@ index 0000000..4f48434
 +        caller: context::Caller,
 +    },
 +    Backup,
++    ThreadItems {
++        thread_id: String,
++        since_rev: i64,
++    },
++    Tasks {
++        filter: Option<String>,
++    },
++    CreateTeam {
++        display_name: String,
++        canonical_root: String,
++        harness: Option<String>,
++        model: Option<String>,
++    },
++    AddAgent {
++        workspace_id: String,
++        name: String,
++        role: Option<crate::model::AgentRole>,
++        purpose: String,
++        instructions: String,
++        harness: Option<String>,
++        model: Option<String>,
++    },
++    Remember {
++        scope: String,
++        owner_id: String,
++        text: String,
++    },
 +}
 +
 +/// What a command answers.
@@ -7274,6 +9549,63 @@ index 0000000..4f48434
 +
 +    pub fn backup(&self) -> Result<Value, EngineError> {
 +        self.json(EngineCommand::Backup)
++    }
++
++    /// A thread's items since `since_rev` (`Db::thread_items_since`), for the Multi Agents chat panes.
++    pub fn thread_items(&self, thread_id: &str, since_rev: i64) -> Result<Value, EngineError> {
++        self.json(EngineCommand::ThreadItems { thread_id: thread_id.to_string(), since_rev })
++    }
++
++    /// Every team task (the Tasks tab), as `tasks::list_tasks` rows.
++    pub fn tasks(&self, filter: Option<&str>) -> Result<Value, EngineError> {
++        self.json(EngineCommand::Tasks { filter: filter.map(str::to_owned) })
++    }
++
++    /// Create a workspace with its Lead Orchestrator agent and home chat.
++    pub fn create_team(
++        &self,
++        display_name: &str,
++        canonical_root: &str,
++        harness: Option<&str>,
++        model: Option<&str>,
++    ) -> Result<Value, EngineError> {
++        self.json(EngineCommand::CreateTeam {
++            display_name: display_name.to_string(),
++            canonical_root: canonical_root.to_string(),
++            harness: harness.map(str::to_owned),
++            model: model.map(str::to_owned),
++        })
++    }
++
++    /// Add an agent (worker or second orchestrator) to a workspace, with its home chat.
++    pub fn add_agent(
++        &self,
++        workspace_id: &str,
++        name: &str,
++        role: Option<crate::model::AgentRole>,
++        purpose: &str,
++        instructions: &str,
++        harness: Option<&str>,
++        model: Option<&str>,
++    ) -> Result<Value, EngineError> {
++        self.json(EngineCommand::AddAgent {
++            workspace_id: workspace_id.to_string(),
++            name: name.to_string(),
++            role,
++            purpose: purpose.to_string(),
++            instructions: instructions.to_string(),
++            harness: harness.map(str::to_owned),
++            model: model.map(str::to_owned),
++        })
++    }
++
++    /// Save a note (the Settings tab's "Something to remember"): user-authored, no agent caller.
++    pub fn remember(&self, scope: &str, owner_id: &str, text: &str) -> Result<Value, EngineError> {
++        self.json(EngineCommand::Remember {
++            scope: scope.to_string(),
++            owner_id: owner_id.to_string(),
++            text: text.to_string(),
++        })
 +    }
 +
 +    /// Stop the MCP server, ask the actor to stop (stopping active runs first) and wait for it.
@@ -7593,6 +9925,95 @@ index 0000000..4f48434
 +            EngineCommand::Backup => {
 +                let info = self.db.backup_now(ids::now_unix_ms())?;
 +                Ok(Reply::Json(serde_json::to_value(info).unwrap_or(Value::Null)))
++            }
++            EngineCommand::ThreadItems { thread_id, since_rev } => {
++                let delta = self.db.thread_items_since(&thread_id, since_rev)?;
++                Ok(Reply::Json(serde_json::to_value(delta).unwrap_or(Value::Null)))
++            }
++            EngineCommand::Tasks { filter } => {
++                let rows = tasks::list_tasks(&self.db, filter.as_deref(), None, None)?;
++                Ok(Reply::Json(Value::Array(rows)))
++            }
++            EngineCommand::CreateTeam { display_name, canonical_root, harness, model } => {
++                let workspace = teams::create_workspace(
++                    &self.db,
++                    &teams::NewWorkspace {
++                        display_name: display_name.clone(),
++                        canonical_root: canonical_root.clone(),
++                    },
++                )?;
++                let agent = teams::create_agent(
++                    &self.db,
++                    &teams::NewAgent {
++                        name: "Orchestrator".into(),
++                        role: Some(crate::model::AgentRole::Orchestrator),
++                        harness: harness.clone(),
++                        cwd: workspace.canonical_root.clone(),
++                        purpose: "Lead coordinator that directs named worker chats.".into(),
++                        instructions: String::new(),
++                        color: 0,
++                        model: model.clone(),
++                        effort: None,
++                        access: Some(crate::model::AgentAccess::Full),
++                    },
++                )?;
++                let chat = teams::create_chat(
++                    &self.db,
++                    &teams::NewChat {
++                        agent_id: agent.id.clone(),
++                        workspace_id: Some(workspace.id.clone()),
++                        title: display_name,
++                        harness,
++                        cwd: None,
++                        model,
++                        effort: None,
++                        access: Some(crate::model::AgentAccess::Full),
++                    },
++                )?;
++                Ok(Reply::Json(json!({"workspace": workspace, "agent": agent, "chat": chat})))
++            }
++            EngineCommand::AddAgent { workspace_id, name, role, purpose, instructions, harness, model } => {
++                let workspace = teams::get_workspace(&self.db, &workspace_id)?;
++                let role = role.unwrap_or(crate::model::AgentRole::Worker);
++                let access = if role == crate::model::AgentRole::Orchestrator {
++                    crate::model::AgentAccess::Full
++                } else {
++                    crate::model::AgentAccess::Edit
++                };
++                let agent = teams::create_agent(
++                    &self.db,
++                    &teams::NewAgent {
++                        name: name.clone(),
++                        role: Some(role),
++                        harness: harness.clone(),
++                        cwd: workspace.canonical_root.clone(),
++                        purpose,
++                        instructions,
++                        color: 0,
++                        model: model.clone(),
++                        effort: None,
++                        access: Some(access),
++                    },
++                )?;
++                let chat = teams::create_chat(
++                    &self.db,
++                    &teams::NewChat {
++                        agent_id: agent.id.clone(),
++                        workspace_id: Some(workspace.id.clone()),
++                        title: name,
++                        harness,
++                        cwd: None,
++                        model,
++                        effort: None,
++                        access: Some(access),
++                    },
++                )?;
++                Ok(Reply::Json(json!({"workspace": workspace, "agent": agent, "chat": chat})))
++            }
++            EngineCommand::Remember { scope, owner_id, text } => {
++                let scope = crate::model::NoteScope::parse(&scope)?;
++                let row = notes::remember(&self.db, scope, &owner_id, &text, crate::model::NoteSource::User, None)?;
++                Ok(Reply::Json(serde_json::to_value(row).unwrap_or(Value::Null)))
 +            }
 +        }
 +    }
@@ -14807,6 +17228,509 @@ index 0000000..779808d
 +pub fn io_kind(err: &io::Error) -> io::ErrorKind {
 +    err.kind()
 +}
+diff --git a/crates/opencode-i18n/locales/official/en.json b/crates/opencode-i18n/locales/official/en.json
+index 26926e1..a1360c8 100644
+--- a/crates/opencode-i18n/locales/official/en.json
++++ b/crates/opencode-i18n/locales/official/en.json
+@@ -239,39 +239,39 @@
+   "common.viewAll": "View all",
+   "composer.speed.standard": "standard",
+   "deepLink.open.button": "Open project",
+-  "deepLink.open.description": "A link asked OpenCode to open this folder.",
++  "deepLink.open.description": "A link asked oobliterated to open this folder.",
+   "deepLink.open.folder": "Folder",
+   "deepLink.open.prompt": "Prompt",
+   "deepLink.open.title": "Open “{{name}}” as a project?",
+   "deepLink.open.warning": "Opening a folder runs the plugins and settings inside it. Only open folders you trust.",
+   "desktop.backgroundNotice.detail": "Your sessions, terminals and MCP servers keep going after you quit. You can change this anytime in Settings > General.",
+-  "desktop.backgroundNotice.message": "OpenCode keeps running in the background",
++  "desktop.backgroundNotice.message": "oobliterated keeps running in the background",
+   "desktop.backgroundNotice.openSettings": "Open Settings",
+   "desktop.backgroundNotice.quit": "Quit",
+-  "desktop.cameraUsage": "OpenCode lets websites you allow in the browser pane use your camera.",
++  "desktop.cameraUsage": "oobliterated lets websites you allow in the browser pane use your camera.",
+   "desktop.cli.failed.message": "Failed to install CLI: {{error}}",
+   "desktop.cli.failed.title": "Installation Failed",
+   "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'opencode' command.",
+   "desktop.cli.installed.title": "CLI Installed",
+   "desktop.contextMenu.spellcheck": "Spellcheck",
+   "desktop.contextMenu.spellcheckLanguages": "Spellcheck Languages",
+-  "desktop.desktopFolderUsage": "OpenCode uses files on your Desktop for projects you open and commands you run there.",
++  "desktop.desktopFolderUsage": "oobliterated uses files on your Desktop for projects you open and commands you run there.",
+   "desktop.dialog.chooseFile": "Choose a file",
+   "desktop.dialog.chooseFolder": "Choose a folder",
+   "desktop.dialog.files": "Files",
+   "desktop.dialog.saveFile": "Save file",
+-  "desktop.documentsFolderUsage": "OpenCode uses files in your Documents folder for projects you open and commands you run there.",
+-  "desktop.downloadsFolderUsage": "OpenCode uses files in your Downloads folder for projects you open and commands you run there.",
+-  "desktop.localNetworkUsage": "OpenCode connects to devices on your local network for SSH servers you add, commands you run in its terminals, and sites you open in the browser pane.",
++  "desktop.documentsFolderUsage": "oobliterated uses files in your Documents folder for projects you open and commands you run there.",
++  "desktop.downloadsFolderUsage": "oobliterated uses files in your Downloads folder for projects you open and commands you run there.",
++  "desktop.localNetworkUsage": "oobliterated connects to devices on your local network for SSH servers you add, commands you run in its terminals, and sites you open in the browser pane.",
+   "desktop.menu.actualSize": "Actual Size",
+-  "desktop.menu.app": "OpenCode",
+-  "desktop.menu.ariaLabel": "OpenCode menu",
++  "desktop.menu.app": "oobliterated",
++  "desktop.menu.ariaLabel": "oobliterated menu",
+   "desktop.menu.back": "Back",
+   "desktop.menu.closeWindow": "Close Window",
+   "desktop.menu.copy": "Copy",
+   "desktop.menu.cut": "Cut",
+   "desktop.menu.delete": "Delete",
+-  "desktop.menu.documentation": "OpenCode Documentation",
++  "desktop.menu.documentation": "oobliterated Documentation",
+   "desktop.menu.edit": "Edit",
+   "desktop.menu.exportLogs": "Export Logs…",
+   "desktop.menu.file": "File",
+@@ -308,8 +308,8 @@
+   "desktop.menu.window": "Window",
+   "desktop.menu.zoomIn": "Zoom In",
+   "desktop.menu.zoomOut": "Zoom Out",
+-  "desktop.microphoneUsage": "OpenCode uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
+-  "desktop.networkVolumesUsage": "OpenCode uses files on network volumes for projects you open and commands you run there.",
++  "desktop.microphoneUsage": "oobliterated uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
++  "desktop.networkVolumesUsage": "oobliterated uses files on network volumes for projects you open and commands you run there.",
+   "desktop.onboarding.defaultProject": "Default Project",
+   "desktop.picker.error.notSelected": "File was not selected by the picker",
+   "desktop.picker.error.sizeLimit": "Selected attachments exceed the {{limit}} MB limit",
+@@ -317,14 +317,14 @@
+   "desktop.recovery.action.keepWaiting": "Keep Waiting",
+   "desktop.recovery.action.quit": "Quit",
+   "desktop.recovery.action.relaunch": "Relaunch",
+-  "desktop.recovery.loadFailed": "OpenCode failed to load",
++  "desktop.recovery.loadFailed": "oobliterated failed to load",
+   "desktop.recovery.loadFailed.detail": "Window: {{window}}\nURL: {{url}}\nError: {{code}} {{description}}",
+-  "desktop.recovery.terminated": "OpenCode window terminated unexpectedly",
++  "desktop.recovery.terminated": "oobliterated window terminated unexpectedly",
+   "desktop.recovery.terminated.detail": "Window: {{window}}\nReason: {{reason}}\nCode: {{code}}",
+   "desktop.recovery.unknown": "<unknown>",
+-  "desktop.recovery.unresponsive": "OpenCode is not responding",
++  "desktop.recovery.unresponsive": "oobliterated is not responding",
+   "desktop.recovery.unresponsive.detail": "You can relaunch the app, open the logs, or keep waiting.",
+-  "desktop.removableVolumesUsage": "OpenCode uses files on removable volumes for projects you open and commands you run there.",
++  "desktop.removableVolumesUsage": "oobliterated uses files on removable volumes for projects you open and commands you run there.",
+   "dialog.directory.action.selectFile": "Select file",
+   "dialog.directory.action.selectFolder": "Select folder",
+   "dialog.directory.breadcrumbs": "Folder path",
+@@ -359,7 +359,7 @@
+   "dialog.mcp.search.empty": "No MCPs found",
+   "dialog.mcp.search.placeholder": "Search MCPs",
+   "dialog.mcp.signIn": "Sign in",
+-  "dialog.mcp.signIn.description": "Your browser opens so you can sign in to {{name}}. If it can't reach the machine running OpenCode, paste the URL it was redirected to below.",
++  "dialog.mcp.signIn.description": "Your browser opens so you can sign in to {{name}}. If it can't reach the machine running oobliterated, paste the URL it was redirected to below.",
+   "dialog.mcp.signIn.open": "Sign in to {{name}}",
+   "dialog.mcp.signIn.syncFailed": "Signed in, but couldn't refresh {{name}}: {{error}}",
+   "dialog.mcp.signingIn": "Signing in…",
+@@ -405,7 +405,7 @@
+   "dialog.provider.connections.count.one": "{{count}} connection",
+   "dialog.provider.connections.count.other": "{{count}} connections",
+   "dialog.provider.copilot.note": "AI models for coding assistance via GitHub Copilot",
+-  "dialog.provider.description": "Connect services so OpenCode can use them.",
++  "dialog.provider.description": "Connect services so oobliterated can use them.",
+   "dialog.provider.empty": "No providers found",
+   "dialog.provider.environmentOnly": "Environment only",
+   "dialog.provider.google.note": "Gemini models for fast, structured responses",
+@@ -454,7 +454,7 @@
+   "error.chain.configJsonInvalid": "Config file at {{path}} is not valid JSON(C)",
+   "error.chain.configJsonInvalidWithMessage": "Config file at {{path}} is not valid JSON(C): {{message}}",
+   "error.chain.didYouMean": "Did you mean: {{suggestions}}",
+-  "error.chain.mcpFailed": "MCP server \"{{name}}\" failed. Note, OpenCode does not support MCP authentication yet.",
++  "error.chain.mcpFailed": "MCP server \"{{name}}\" failed. Note, oobliterated does not support MCP authentication yet.",
+   "error.chain.modelNotFound": "Model not found: {{provider}}/{{model}}",
+   "error.chain.providerAuthFailed": "Provider authentication failed ({{provider}}): {{message}}",
+   "error.chain.providerInitFailed": "Failed to initialize provider \"{{provider}}\". Check credentials and configuration.",
+@@ -480,7 +480,7 @@
+   "error.page.description.status": "The server returned an HTTP {{status}} response.",
+   "error.page.details.label": "Error Details",
+   "error.page.report.discord": "on Discord",
+-  "error.page.report.prefix": "Please report this error to the OpenCode team",
++  "error.page.report.prefix": "Please report this error to the oobliterated team",
+   "error.page.title": "Something went wrong",
+   "error.page.title.status": "Server request failed",
+   "error.page.version": "Version: {{version}}",
+@@ -833,11 +833,11 @@
+   "plugin.browser.extensions.unsupported": "{{name}} probably won't work here.",
+   "plugin.browser.external.open": "Open in default browser",
+   "plugin.browser.external.reveal": "Show file in folder",
+-  "plugin.browser.failed.blocked.description": "OpenCode or one of your extensions stopped this page from loading.",
++  "plugin.browser.failed.blocked.description": "oobliterated or one of your extensions stopped this page from loading.",
+   "plugin.browser.failed.blocked.title": "This page was blocked",
+   "plugin.browser.failed.command.back": "Couldn't go back.",
+   "plugin.browser.failed.command.close": "Couldn't close this tab. Try again.",
+-  "plugin.browser.failed.command.description": "The problem is in OpenCode, not on the site.",
++  "plugin.browser.failed.command.description": "The problem is in oobliterated, not on the site.",
+   "plugin.browser.failed.command.focus": "Couldn't switch to that tab. Try again.",
+   "plugin.browser.failed.command.forward": "Couldn't go forward.",
+   "plugin.browser.failed.command.newTab": "Couldn't open a new tab.",
+@@ -905,7 +905,7 @@
+   "plugin.browser.menu.pageUnavailable": "This page can't open in your default browser",
+   "plugin.browser.menu.paste": "Paste",
+   "plugin.browser.menu.pastePlain": "Paste as plain text",
+-  "plugin.browser.menu.privateAddress": "This address only works in OpenCode's browser.",
++  "plugin.browser.menu.privateAddress": "This address only works in oobliterated's browser.",
+   "plugin.browser.menu.reload": "Reload",
+   "plugin.browser.menu.saveImage": "Save image as…",
+   "plugin.browser.menu.selectAll": "Select all",
+@@ -949,8 +949,8 @@
+   "plugin.browser.prompt.permission.label": "Site permission request",
+   "plugin.browser.prompt.permission.never": "Never allow",
+   "plugin.browser.prompt.permission.once": "Allow this time",
+-  "plugin.browser.prompt.permission.session": "Allow until you quit OpenCode",
+-  "plugin.browser.prompt.permission.system": "If you allow this, macOS then asks whether OpenCode may use it.",
++  "plugin.browser.prompt.permission.session": "Allow until you quit oobliterated",
++  "plugin.browser.prompt.permission.system": "If you allow this, macOS then asks whether oobliterated may use it.",
+   "plugin.browser.prompt.permission.web.camera": "{{host}} wants to use your camera.",
+   "plugin.browser.prompt.permission.web.camera-microphone": "{{host}} wants to use your camera and microphone.",
+   "plugin.browser.prompt.permission.web.clipboard-read": "{{host}} wants to see text and images you copy.",
+@@ -963,11 +963,11 @@
+   "plugin.browser.prompt.site.page": "This page says",
+   "plugin.browser.prompt.site.web": "{{host}} says",
+   "plugin.browser.prompt.stop": "Stop this page from showing more messages",
+-  "plugin.browser.prompt.system.camera.darwin": "macOS blocks the camera for OpenCode. Turn it on in System Settings > Privacy & Security > Camera.",
+-  "plugin.browser.prompt.system.camera.other": "The system did not let OpenCode use the camera.",
++  "plugin.browser.prompt.system.camera.darwin": "macOS blocks the camera for oobliterated. Turn it on in System Settings > Privacy & Security > Camera.",
++  "plugin.browser.prompt.system.camera.other": "The system did not let oobliterated use the camera.",
+   "plugin.browser.prompt.system.camera.win32": "Windows blocks the camera for apps. Turn on camera access in Settings > Privacy & security > Camera.",
+-  "plugin.browser.prompt.system.microphone.darwin": "macOS blocks the microphone for OpenCode. Turn it on in System Settings > Privacy & Security > Microphone.",
+-  "plugin.browser.prompt.system.microphone.other": "The system did not let OpenCode use the microphone.",
++  "plugin.browser.prompt.system.microphone.darwin": "macOS blocks the microphone for oobliterated. Turn it on in System Settings > Privacy & Security > Microphone.",
++  "plugin.browser.prompt.system.microphone.other": "The system did not let oobliterated use the microphone.",
+   "plugin.browser.prompt.system.microphone.win32": "Windows blocks the microphone for apps. Turn on microphone access in Settings > Privacy & security > Microphone.",
+   "plugin.browser.prompt.tab": "Waiting for you",
+   "plugin.browser.prompt.value": "Your answer",
+@@ -985,7 +985,7 @@
+   "plugin.browser.refused.scheme": "This link opens another app:",
+   "plugin.browser.refused.web": "Only web pages can open here.",
+   "plugin.browser.refused.workspace": "Only web pages and files inside this session's workspace can open here.",
+-  "plugin.browser.replaced": "This browser is now open in another OpenCode window.",
++  "plugin.browser.replaced": "This browser is now open in another oobliterated window.",
+   "plugin.browser.restore.outside": "This file is now outside the session’s workspace. Open a file in the current workspace instead.",
+   "plugin.browser.restore.refused": "This saved address is no longer allowed in this session.",
+   "plugin.browser.review.allSites": "On all websites",
+@@ -1023,7 +1023,7 @@
+   "plugin.browser.settings.agentPages.description": "Show the tab when the agent opens a page or file for you",
+   "plugin.browser.settings.agentPages.title": "Open browser automatically",
+   "plugin.browser.settings.clear.confirm.action": "Clear data",
+-  "plugin.browser.settings.clear.confirm.description": "This signs you out of all sites and deletes history in OpenCode, leaving your other browsers untouched.",
++  "plugin.browser.settings.clear.confirm.description": "This signs you out of all sites and deletes history in oobliterated, leaving your other browsers untouched.",
+   "plugin.browser.settings.clear.confirm.title": "Clear browsing data?",
+   "plugin.browser.settings.cleared": "Cleared browsing data.",
+   "plugin.browser.settings.cleared.history": "Cleared sign-ins and site data, but history could not be cleared.",
+@@ -1068,7 +1068,7 @@
+   "plugin.browser.settings.import.open": "Import",
+   "plugin.browser.settings.import.title": "Import from another browser",
+   "plugin.browser.settings.links.description": "Hold Shift and click a link to open it in the other one",
+-  "plugin.browser.settings.links.opencode": "OpenCode",
++  "plugin.browser.settings.links.opencode": "oobliterated",
+   "plugin.browser.settings.links.system": "Default browser",
+   "plugin.browser.settings.links.title": "Open links in",
+   "plugin.browser.settings.open": "Browser settings",
+@@ -1093,7 +1093,7 @@
+   "plugin.browser.signins.bar": "Bring your sign-ins and history from {{browser}}",
+   "plugin.browser.signins.choose": "Choose sites to import",
+   "plugin.browser.signins.dismiss": "Not now",
+-  "plugin.browser.signins.failed.access": "Access was denied. On macOS, give OpenCode Full Disk Access to import from Safari.",
++  "plugin.browser.signins.failed.access": "Access was denied. On macOS, give oobliterated Full Disk Access to import from Safari.",
+   "plugin.browser.signins.failed.format": "This is not a cookie file.",
+   "plugin.browser.signins.failed.key": "Access was denied. Try again and allow access when asked.",
+   "plugin.browser.signins.failed.keychain": "macOS blocked access to {{browser}}'s sign-ins. Try again and choose Allow, not Always Allow.",
+@@ -1101,7 +1101,7 @@
+   "plugin.browser.signins.failed.locked.named": "Quit {{browser}} and try again.",
+   "plugin.browser.signins.failed.read": "Could not read this browser's data. Close it and try again.",
+   "plugin.browser.signins.failed.read.file": "Could not read this file.",
+-  "plugin.browser.signins.failed.storage": "OpenCode cannot save sign-ins on this computer.",
++  "plugin.browser.signins.failed.storage": "oobliterated cannot save sign-ins on this computer.",
+   "plugin.browser.signins.import": "Import from {{browser}}",
+   "plugin.browser.signins.imported.from": "Imported sign-ins from {{browser}}",
+   "plugin.browser.signins.imported.history.from": "Imported sign-ins and history from {{browser}}",
+@@ -1113,14 +1113,14 @@
+   "plugin.browser.signins.imported.other": "Imported {{count}} cookies.",
+   "plugin.browser.signins.imported.partial": "Imported. Some sites will ask you to sign in again.",
+   "plugin.browser.signins.imported.partial.named": "Imported from {{browser}}. Some sites will ask you to sign in again.",
+-  "plugin.browser.signins.keychain": "macOS asks for your password (shown as \"OpenCode\") to import {{browser}}'s sign-ins. Choose Allow, not Always Allow, which lets OpenCode read them without asking again.",
++  "plugin.browser.signins.keychain": "macOS asks for your password (shown as \"oobliterated\") to import {{browser}}'s sign-ins. Choose Allow, not Always Allow, which lets oobliterated read them without asking again.",
+   "plugin.browser.signins.more": "More import options",
+   "plugin.browser.signins.other": "Import from another browser",
+   "plugin.browser.signins.protected": "This browser locks its sign-ins from other apps. Sign in here instead.",
+   "plugin.browser.signins.protected.named": "{{browser}} locks its sign-ins from other apps. Sign in here instead.",
+   "plugin.browser.signins.title": "Bring your sign-ins and history",
+   "plugin.browser.signins.unsaved": "Sign-ins will not be saved after you quit, and importing is off.",
+-  "plugin.browser.signins.unsaved.mac": "Sign-ins will not be saved after you quit, and importing is off. Restart OpenCode and choose Allow when macOS asks.",
++  "plugin.browser.signins.unsaved.mac": "Sign-ins will not be saved after you quit, and importing is off. Restart oobliterated and choose Allow when macOS asks.",
+   "plugin.browser.site.agent": "Agents you allow can use this page",
+   "plugin.browser.site.agent.description": "They can read the page, fill in forms, and run code on it. The browser permission decides which agents can.",
+   "plugin.browser.site.back": "Back",
+@@ -1139,7 +1139,7 @@
+   "plugin.browser.site.insecure": "Connection is not secure",
+   "plugin.browser.site.insecure.description": "Don't enter passwords or other private information on this page.",
+   "plugin.browser.site.local": "Local address",
+-  "plugin.browser.site.local.description": "This page comes from the computer that runs the OpenCode server, not from the internet.",
++  "plugin.browser.site.local.description": "This page comes from the computer that runs the oobliterated server, not from the internet.",
+   "plugin.browser.site.network": "Pages load over the internet connection of {{server}}.",
+   "plugin.browser.site.permissions": "Permissions",
+   "plugin.browser.site.permissions.description": "Sites ask before they use your camera, microphone, location, notifications, or clipboard. Change saved answers in Browser settings.",
+@@ -1235,7 +1235,7 @@
+   "plugin.details.mcp.interactiveAuth": "MCP server {{name}} requires an interactive authentication form",
+   "plugin.details.mcp.manage": "Manage MCP servers",
+   "plugin.details.mcp.signIn": "Sign in",
+-  "plugin.details.mcp.signIn.description": "Your browser opens so you can sign in to {{name}}. If it can't reach the machine running OpenCode, paste the URL it was redirected to below.",
++  "plugin.details.mcp.signIn.description": "Your browser opens so you can sign in to {{name}}. If it can't reach the machine running oobliterated, paste the URL it was redirected to below.",
+   "plugin.details.mcp.signIn.expired": "Authorization expired",
+   "plugin.details.mcp.signIn.failed": "Authorization failed: {{error}}",
+   "plugin.details.mcp.signIn.open": "Sign in to {{name}}",
+@@ -1369,7 +1369,7 @@
+   "plugin.terminal.command.toggle": "Toggle terminal",
+   "plugin.terminal.connectionFailed": "Terminal connection failed",
+   "plugin.terminal.create.failed": "Couldn't create a terminal",
+-  "plugin.terminal.create.unsupported": "This server is too old for terminals. Update OpenCode on this server.",
++  "plugin.terminal.create.unsupported": "This server is too old for terminals. Update oobliterated on this server.",
+   "plugin.terminal.disconnected": "Terminal disconnected",
+   "plugin.terminal.link.confirm": "Open this terminal link?",
+   "plugin.terminal.link.open": "Open link",
+@@ -1383,15 +1383,15 @@
+   "plugin.terminal.quote.label": "Terminal",
+   "plugin.terminal.quote.tooLong": "Selection too long",
+   "plugin.terminal.rename.failed": "Couldn't rename the terminal",
+-  "plugin.terminal.rename.unsupported": "Terminal renaming will be available after OpenCode's terminal service restarts",
++  "plugin.terminal.rename.unsupported": "Terminal renaming will be available after oobliterated's terminal service restarts",
+   "plugin.terminal.request.timedOut": "The server took too long to answer",
+-  "plugin.terminal.serverOutdated": "This server is too old for terminals; update OpenCode on it",
++  "plugin.terminal.serverOutdated": "This server is too old for terminals; update oobliterated on it",
+   "plugin.terminal.tab.title": "Terminal",
+   "plugin.terminal.title.numbered": "Terminal {{number}}",
+   "plugin.terminal.unavailable": "Terminals aren't available on this server",
+   "plugin.updater.action.checkNow": "Check now",
+   "plugin.updater.action.checking": "Checking…",
+-  "plugin.updater.action.download": "Download OpenCode",
++  "plugin.updater.action.download": "Download oobliterated",
+   "plugin.updater.action.downloading": "Downloading…",
+   "plugin.updater.action.installRestart": "Install and restart",
+   "plugin.updater.action.installing": "Installing…",
+@@ -1400,7 +1400,7 @@
+   "plugin.updater.action.unavailable": "Updates unavailable",
+   "plugin.updater.check.description": "Manually check for updates and install if available",
+   "plugin.updater.check.title": "Check for updates",
+-  "plugin.updater.check.unavailable": "This build is updated outside OpenCode, for example by your package manager.",
++  "plugin.updater.check.unavailable": "This build is updated outside oobliterated, for example by your package manager.",
+   "plugin.updater.dialog.checkFailed.message": "Update check failed.",
+   "plugin.updater.dialog.checkFailed.title": "Update Error",
+   "plugin.updater.dialog.later": "Later",
+@@ -1410,7 +1410,7 @@
+   "plugin.updater.dialog.upToDate.message": "You're up to date.",
+   "plugin.updater.dialog.upToDate.title": "No Updates",
+   "plugin.updater.menu.check": "Check for Updates…",
+-  "plugin.updater.migration.description": "For now, OpenCode Beta is moving to OpenCode Stable. Download version {{version}}, then install OpenCode from the disk image to continue receiving updates.",
++  "plugin.updater.migration.description": "For now, oobliterated Beta is moving to oobliterated Stable. Download version {{version}}, then install oobliterated from the disk image to continue receiving updates.",
+   "plugin.updater.migration.title": "Move from Beta to Stable",
+   "plugin.updater.releaseNotes.action.getStarted": "Get started",
+   "plugin.updater.releaseNotes.action.hideFuture": "Don't show these in the future",
+@@ -1420,9 +1420,9 @@
+   "plugin.updater.releaseNotes.title": "Release notes",
+   "plugin.updater.section.title": "Updates",
+   "plugin.updater.status.label": "Update",
+-  "plugin.updater.toast.latest.description": "You're running the latest version of OpenCode.",
++  "plugin.updater.toast.latest.description": "You're running the latest version of oobliterated.",
+   "plugin.updater.toast.latest.title": "You're up to date",
+-  "plugin.updater.web.ready.message": "A new version of OpenCode is ready. Reload to use it in every open window.",
++  "plugin.updater.web.ready.message": "A new version of oobliterated is ready. Reload to use it in every open window.",
+   "plugin.updater.web.ready.title": "Update ready",
+   "plugin.updater.web.reload": "Reload",
+   "plugin.updater.web.reset.action": "Reload from server",
+@@ -1441,11 +1441,11 @@
+   "project.settings.color.description": "Used for the project icon when no custom image is set",
+   "project.settings.extensions.added": "Added to this project",
+   "project.settings.extensions.description": "View extensions available to this project",
+-  "project.settings.extensions.empty.mcps.description": "MCPs available to OpenCode will appear here",
++  "project.settings.extensions.empty.mcps.description": "MCPs available to oobliterated will appear here",
+   "project.settings.extensions.empty.mcps.title": "No MCPs yet",
+-  "project.settings.extensions.empty.plugins.description": "Plugins available to OpenCode will appear here",
++  "project.settings.extensions.empty.plugins.description": "Plugins available to oobliterated will appear here",
+   "project.settings.extensions.empty.plugins.title": "No plugins yet",
+-  "project.settings.extensions.empty.skills.description": "Skills available to OpenCode will appear here",
++  "project.settings.extensions.empty.skills.description": "Skills available to oobliterated will appear here",
+   "project.settings.extensions.empty.skills.title": "No skills yet",
+   "project.settings.extensions.lsp.configured": "Configured language servers",
+   "project.settings.extensions.lsp.description": "Auto-detected from file types",
+@@ -1462,7 +1462,7 @@
+   "project.settings.folderMissing.description": "Restore the folder or close this project.",
+   "project.settings.folderMissing.title": "Project folder not found",
+   "project.settings.icon.description": "Recommended: 128×128px. Click or drag to upload an image.",
+-  "project.settings.name.description": "The name shown for this project throughout OpenCode",
++  "project.settings.name.description": "The name shown for this project throughout oobliterated",
+   "project.settings.name.title": "Project name",
+   "project.settings.title": "Edit project",
+   "project.settings.worktree.startup.description": "Runs once after creating a new worktree",
+@@ -1486,7 +1486,7 @@
+   "prompt.toast.uploading.cancelFile": "Cancel upload of {{filename}}",
+   "prompt.toast.uploading.percent": "{{percent}}%",
+   "prompt.toast.worktreeCreateFailed.title": "Failed to create worktree",
+-  "provider.connect.apiKey.description": "Enter your {{provider}} API key to connect your account and use {{provider}} models in OpenCode.",
++  "provider.connect.apiKey.description": "Enter your {{provider}} API key to connect your account and use {{provider}} models in oobliterated.",
+   "provider.connect.apiKey.label": "{{provider}} API key",
+   "provider.connect.apiKey.placeholder": "API key",
+   "provider.connect.apiKey.required": "API key is required",
+@@ -1496,13 +1496,13 @@
+   "provider.connect.chatgptUsageLimit.copyRequest": "Copy request for admin",
+   "provider.connect.chatgptUsageLimit.description": "Check your usage and limits in ChatGPT settings.",
+   "provider.connect.chatgptUsageLimit.manage": "Manage usage",
+-  "provider.connect.chatgptUsageLimit.request": "I've reached the limit for using my ChatGPT plan in OpenCode. Could you increase our workspace's usage limits so I can continue?\n\nGo to admin.openai.com → Workspace → Usage limits. Thank you!",
++  "provider.connect.chatgptUsageLimit.request": "I've reached the limit for using my ChatGPT plan in oobliterated. Could you increase our workspace's usage limits so I can continue?\n\nGo to admin.openai.com → Workspace → Usage limits. Thank you!",
+   "provider.connect.chatgptUsageLimit.requestCopied": "Request copied. Send it to your workspace admin.",
+   "provider.connect.chatgptUsageLimit.requestCopyFailed": "Couldn't copy. Send this to your workspace admin:",
+   "provider.connect.chatgptUsageLimit.title": "ChatGPT usage limit reached",
+   "provider.connect.chatgptUsageLimit.workspaceDescription": "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a message below to ask your workspace admin for increased usage limits.",
+   "provider.connect.chatgptWelcome.confirm": "Got it",
+-  "provider.connect.chatgptWelcome.description": "Eligible requests in OpenCode can use your ChatGPT plan.",
++  "provider.connect.chatgptWelcome.description": "Eligible requests in oobliterated can use your ChatGPT plan.",
+   "provider.connect.chatgptWelcome.title": "ChatGPT connected",
+   "provider.connect.chatgptWelcome.usage": "Manage usage in ChatGPT settings",
+   "provider.connect.claudeAgent.checkAgain": "Check again",
+@@ -1573,11 +1573,11 @@
+   "provider.connect.oauth.code.required": "Authorization code is required",
+   "provider.connect.oauth.expired": "Authorization expired",
+   "provider.connect.oauth.openBrowser": "Open browser",
+-  "provider.connect.oauth.paste.description": "If your browser can't reach the machine running OpenCode, paste the URL it was redirected to.",
++  "provider.connect.oauth.paste.description": "If your browser can't reach the machine running oobliterated, paste the URL it was redirected to.",
+   "provider.connect.oauth.paste.toggle": "Signing in from another device?",
+   "provider.connect.opencode.freeName": "OpenCode Free",
+   "provider.connect.opencode.name": "OpenCode",
+-  "provider.connect.remote.description": "Your OpenCode credentials will be stored on this server. Models will be available through this server.",
++  "provider.connect.remote.description": "Your oobliterated credentials will be stored on this server. Models will be available through this server.",
+   "provider.connect.remote.label": "on {{server}}",
+   "provider.connect.status.failed": "Authorization failed: {{error}}",
+   "provider.connect.status.inProgress": "Authorization in progress…",
+@@ -1603,7 +1603,7 @@
+   "server.connect.link": "Pairing link",
+   "server.connect.link.expired": "This pairing link expired or was already used. Run opencode pair to get a new one.",
+   "server.connect.link.invalid": "Paste the full pairing link from opencode pair, or from Settings → Pairing on the server's computer.",
+-  "server.connect.link.legacy": "This pairing code is from an older version of OpenCode. Update OpenCode on the server, then run opencode pair again.",
++  "server.connect.link.legacy": "This pairing code is from an older version of oobliterated. Update oobliterated on the server, then run opencode pair again.",
+   "server.connect.link.placeholder": "http://192.168.1.2:4096/auth/connect/…",
+   "server.connect.link.prompt": "Have a pairing link?",
+   "server.connect.link.unreachable": "Could not reach {{url}}. Check that this device can reach the server, then try again.",
+@@ -1616,7 +1616,7 @@
+   "server.connect.scan": "Scan QR code",
+   "server.connect.scan.description": "Point your camera at the QR code shown by opencode pair.",
+   "server.connect.scan.failed": "This browser could not read the QR code. Enter your connection details manually.",
+-  "server.connect.scan.invalid": "This is not an OpenCode pairing code. Scan the code shown by opencode pair.",
++  "server.connect.scan.invalid": "This is not an oobliterated pairing code. Scan the code shown by opencode pair.",
+   "server.connect.title": "Connect to a server",
+   "server.menu.hide": "Hide",
+   "server.menu.show": "Show",
+@@ -1842,7 +1842,7 @@
+   "session.websearch.unavailable": "That search provider is no longer available. Choose another.",
+   "settings.about.copyVersionFailed": "Failed to copy version",
+   "settings.about.copyright": "© Anomaly Innovations, Inc.",
+-  "settings.about.description": "OpenCode, the open source coding agent",
++  "settings.about.description": "oobliterated, the open source coding agent",
+   "settings.about.devVersion": "development",
+   "settings.about.firstIllustrated": "First illustrated in London, England",
+   "settings.about.firstPublished": "First published in Missouri, USA",
+@@ -1854,7 +1854,7 @@
+   "settings.about.notices.crates.description": "BetterOffice compiles these crates into its Word, Excel and PowerPoint engines. Where a crate offers a choice of licenses, the highlighted license applies.",
+   "settings.about.notices.crates.licenses": "License texts",
+   "settings.about.notices.crates.title": "Rust crates in the Office engines",
+-  "settings.about.notices.description": "OpenCode includes the following open source software.",
++  "settings.about.notices.description": "oobliterated includes the following open source software.",
+   "settings.about.notices.eigenpal": "Portions of BetterOffice derive from it.",
+   "settings.about.notices.fonts.description": "Each family is distributed under the SIL Open Font License 1.1, with the copyright lines below.",
+   "settings.about.notices.fonts.title": "Fonts in the Office previews",
+@@ -1869,7 +1869,7 @@
+   "settings.about.trademark": "OpenCode is a registered trademark of Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Typeset in Inter and OpenMono",
+   "settings.about.version": "Version {{version}}",
+-  "settings.about.website": "www.opencode.ai",
++  "settings.about.website": "ojailbreaks.com",
+   "settings.about.writtenByNames": "Written by {{names}}",
+   "settings.appearance.description": "Customize theme and fonts",
+   "settings.appearance.row.reduceMotion.description": "Reduce animations or match your system",
+@@ -1930,7 +1930,7 @@
+   "settings.general.notifications.permissions.title": "Permissions",
+   "settings.general.notifications.questions.description": "Show system notification when the agent asks a question",
+   "settings.general.notifications.questions.title": "Questions",
+-  "settings.general.row.colorScheme.description": "Choose whether OpenCode follows the system, light, or dark theme",
++  "settings.general.row.colorScheme.description": "Choose whether oobliterated follows the system, light, or dark theme",
+   "settings.general.row.colorScheme.title": "Color scheme",
+   "settings.general.row.followUpBehavior.description": "Choose whether to queue follow-ups or steer the current turn. Use {{keybind}} to switch.",
+   "settings.general.row.followUpBehavior.queue": "Queue",
+@@ -1943,9 +1943,9 @@
+   "settings.general.row.interfaceMode.side": "Side tabs",
+   "settings.general.row.interfaceMode.title": "Interface layout",
+   "settings.general.row.interfaceMode.top": "Top tabs",
+-  "settings.general.row.keepServiceRunning.description": "Keep sessions, terminals and MCP servers going after you quit. Turn off to stop OpenCode, including for the CLI, when the app quits",
++  "settings.general.row.keepServiceRunning.description": "Keep sessions, terminals and MCP servers going after you quit. Turn off to stop oobliterated, including for the CLI, when the app quits",
+   "settings.general.row.keepServiceRunning.title": "Keep running in the background",
+-  "settings.general.row.language.description": "Change the display language for OpenCode",
++  "settings.general.row.language.description": "Change the display language for oobliterated",
+   "settings.general.row.language.title": "Language",
+   "settings.general.row.mobileTitlebarBottom.description": "Place the title bar at the bottom of the screen on mobile",
+   "settings.general.row.mobileTitlebarBottom.title": "Bottom navigation",
+@@ -1974,7 +1974,7 @@
+   "settings.general.row.tabPosition.title": "Tab position",
+   "settings.general.row.terminalFont.description": "Customise the font used in the terminal",
+   "settings.general.row.terminalFont.title": "Terminal Font",
+-  "settings.general.row.theme.description": "Customise how OpenCode is themed.",
++  "settings.general.row.theme.description": "Customise how oobliterated is themed.",
+   "settings.general.row.theme.title": "Theme",
+   "settings.general.row.uiFont.description": "Customise the font used throughout the interface",
+   "settings.general.row.uiFont.title": "UI Font",
+@@ -2120,9 +2120,9 @@
+   "settings.secrets.action.showValue": "Show secret value",
+   "settings.secrets.description": "Write-only environment variables injected into shell commands and best-effort scrubbed from tool output.",
+   "settings.secrets.dialog.addTitle": "Add environment secret",
+-  "settings.secrets.dialog.description": "Stored write-only in OpenCode's local database. Injected into shell process.env and best-effort scrubbed from tool output.",
++  "settings.secrets.dialog.description": "Stored write-only in oobliterated's local database. Injected into shell process.env and best-effort scrubbed from tool output.",
+   "settings.secrets.dialog.rotateTitle": "Rotate {{name}}",
+-  "settings.secrets.dock.hint": "Write-only. Saved directly to OpenCode's secret store; never shared with the model.",
++  "settings.secrets.dock.hint": "Write-only. Saved directly to oobliterated's secret store; never shared with the model.",
+   "settings.secrets.empty.description": "Add API keys like ELEVENLABS_API_KEY here or with /secret. Values are write-only and best-effort scrubbed from tool output.",
+   "settings.secrets.empty.title": "No environment secrets yet",
+   "settings.secrets.error.emptyValue": "Enter a secret value.",
+@@ -2131,7 +2131,7 @@
+   "settings.secrets.field.name.label": "Variable name",
+   "settings.secrets.field.project.label": "Project",
+   "settings.secrets.field.scope.label": "Scope",
+-  "settings.secrets.field.value.description": "Stored write-only in OpenCode's local database, never written to opencode.json or chat history.",
++  "settings.secrets.field.value.description": "Stored write-only in oobliterated's local database, never written to opencode.json or chat history.",
+   "settings.secrets.field.value.label": "Secret value",
+   "settings.secrets.field.value.placeholder": "Paste secret value",
+   "settings.secrets.scope.currentProject": "Current project",
+@@ -2258,7 +2258,7 @@
+   "settings.workspaces.deleteWithoutSessions.warning": "Worktrees with unmerged changes or active locations will be kept.",
+   "settings.workspaces.description": "Review worktrees and manage disk usage",
+   "settings.workspaces.empty": "No worktrees yet",
+-  "settings.workspaces.empty.description": "Worktrees created in OpenCode will appear here",
++  "settings.workspaces.empty.description": "Worktrees created in oobliterated will appear here",
+   "settings.workspaces.filter.all": "All projects",
+   "settings.workspaces.lastActiveSession": "Last active session",
+   "settings.workspaces.sessions.filtered.one": "{{count}} session",
+@@ -2459,7 +2459,7 @@
+   "theme.scheme.dark": "Dark",
+   "theme.scheme.light": "Light",
+   "theme.scheme.system": "System",
+-  "tips.browse.description": "Let OpenCode work in your browser with your tabs, logins, and extensions.",
++  "tips.browse.description": "Let oobliterated work in your browser with your tabs, logins, and extensions.",
+   "tips.browse.install": "Install",
+   "tips.browse.title": "Control your browser",
+   "tips.hex.description": "Hex lets you hold a key and speak your prompts. It runs on your computer and works in any app.",
+@@ -2687,7 +2687,7 @@
+   "ui.secret.add": "Add secret",
+   "ui.secret.card.global": "Secret · Global",
+   "ui.secret.card.project": "Secret · Project",
+-  "ui.secret.card.tooltip": "Saved to OpenCode Secrets; removing this chip only detaches it from this message.",
++  "ui.secret.card.tooltip": "Saved to oobliterated Secrets; removing this chip only detaches it from this message.",
+   "ui.secret.dismiss": "Dismiss",
+   "ui.secret.emptyError": "Enter a secret value",
+   "ui.secret.hideValue": "Hide secret value",
+@@ -3007,7 +3007,7 @@
+   "usage.time": "{{date}} at {{time}} ({{zone}})",
+   "usage.title": "Usage",
+   "usage.workspace.fallback": "your workspace",
+-  "voice.assistant": "OpenCode:",
++  "voice.assistant": "oobliterated:",
+   "voice.call": "Call",
+   "voice.captions.hide": "Hide captions",
+   "voice.captions.show": "Show captions",
 diff --git a/crates/opencode-plugin-runtime/src/theme.rs b/crates/opencode-plugin-runtime/src/theme.rs
 index c3a1bbd..3abde46 100644
 --- a/crates/opencode-plugin-runtime/src/theme.rs
@@ -14822,3 +17746,125 @@ index c3a1bbd..3abde46 100644
          _ => return None,
      })
  }
+diff --git a/crates/opencode-storage/src/lib.rs b/crates/opencode-storage/src/lib.rs
+index 4ac77f1..9dacca8 100644
+--- a/crates/opencode-storage/src/lib.rs
++++ b/crates/opencode-storage/src/lib.rs
+@@ -106,7 +106,7 @@ pub fn held_by_another_copy() -> bool {
+ 
+ /// What an open refused for another copy gives as its reason (`BootReport::error`): the app says
+ /// it in its own words. The browser build never refuses one.
+-pub const IN_USE: &str = "another copy of OpenCode has this profile open";
++pub const IN_USE: &str = "another copy of oobliterated has this profile open";
+ 
+ /// A write's outcome, for [`write_trouble`]: `error` is the failure's words, `full` when it says
+ /// the disk is full.
+diff --git a/crates/opencode-ui/src/themes.rs b/crates/opencode-ui/src/themes.rs
+index ab89e1a..691dda6 100644
+--- a/crates/opencode-ui/src/themes.rs
++++ b/crates/opencode-ui/src/themes.rs
+@@ -188,7 +188,7 @@ fn desktop() -> &'static [Arc<Info>] {
+         }
+         let asset = |json| Tokens::Asset { json, read: RwLock::new(None) };
+         let default = list.iter().find(|(h, _)| h.id == DEFAULT).map_or_else(|| Tokens::Given(Default::default()), |(_, json)| asset(*json));
+-        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "OpenCode".into(), plugin_owned: false, tokens: default }))
++        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "oobliterated".into(), plugin_owned: false, tokens: default }))
+             .chain(list.into_iter().filter(|(h, _)| h.id != DEFAULT).map(|(h, json)| Arc::new(Info { id: h.id, name: h.name, plugin_owned: false, tokens: asset(json) })))
+             .collect()
+     })
+diff --git a/crates/opencode-ui/src/themes/web.rs b/crates/opencode-ui/src/themes/web.rs
+index 5c7cceb..6630580 100644
+--- a/crates/opencode-ui/src/themes/web.rs
++++ b/crates/opencode-ui/src/themes/web.rs
+@@ -18,7 +18,7 @@ const MAX_THEMES_JSON_BYTES: u64 = 4 * 1024 * 1024;
+ 
+ /// Inline default (`oc-2`) overlay tokens so Frame 1 renders exact syntax/v1 colours without
+ /// fetching the 332 KiB bundled theme catalog.
+-const DEFAULT_OC2_JSON: &str = r##"{"id":"oc-2","name":"OpenCode","light":{"text-stronger":"#171717ff","text-strong":"#171717ff","text-base":"#6f6f6fff","text-weak":"#8f8f8fff","background-stronger":"#fcfcfcff","surface-raised-stronger-non-alpha":"#ffffffff","surface-raised-base-hover":"#edededff","icon-base":"#8f8f8fff","icon-weak-base":"#c7c7c7ff","icon-warning-base":"#f9b13fff","icon-interactive-base":"#054dfdff","syntax-comment":"#5c5c5cff","syntax-string":"#198b43ff","syntax-keyword":"#c83d8bff","syntax-primitive":"#c83d8bff","syntax-property":"#d16427ff","syntax-type":"#5230c2ff","syntax-constant":"#007b80ff","syntax-punctuation":"#6f6f6fff","syntax-operator":"#6f6f6fff","syntax-regexp":"#6f6f6fff","syntax-info":"#8c1896ff","syntax-variable":"#171717ff","syntax-diff-add":"#198b43ff","syntax-diff-delete":"#b82d35ff"},"dark":{"text-stronger":"#edededff","text-strong":"#edededff","text-base":"#a0a0a0ff","text-weak":"#707070ff","background-stronger":"#151515ff","surface-raised-stronger-non-alpha":"#191919ff","surface-raised-base-hover":"#282828ff","icon-base":"#7e7e7eff","icon-weak-base":"#343434ff","icon-warning-base":"#c78b05ff","icon-interactive-base":"#1456f7ff","syntax-comment":"#aeaeaeff","syntax-string":"#96e3a6ff","syntax-keyword":"#f799c6ff","syntax-primitive":"#f799c6ff","syntax-property":"#ffc1a4ff","syntax-type":"#9e99f7ff","syntax-constant":"#93e9f6ff","syntax-punctuation":"#707070ff","syntax-operator":"#707070ff","syntax-regexp":"#a0a0a0ff","syntax-info":"#facffeff","syntax-variable":"#edededff","syntax-diff-add":"#6bd586ff","syntax-diff-delete":"#f17471ff"}}"##;
++const DEFAULT_OC2_JSON: &str = r##"{"id":"oc-2","name":"oobliterated","light":{"text-stronger":"#171717ff","text-strong":"#171717ff","text-base":"#6f6f6fff","text-weak":"#8f8f8fff","background-stronger":"#fcfcfcff","surface-raised-stronger-non-alpha":"#ffffffff","surface-raised-base-hover":"#edededff","icon-base":"#8f8f8fff","icon-weak-base":"#c7c7c7ff","icon-warning-base":"#f9b13fff","icon-interactive-base":"#054dfdff","syntax-comment":"#5c5c5cff","syntax-string":"#198b43ff","syntax-keyword":"#c83d8bff","syntax-primitive":"#c83d8bff","syntax-property":"#d16427ff","syntax-type":"#5230c2ff","syntax-constant":"#007b80ff","syntax-punctuation":"#6f6f6fff","syntax-operator":"#6f6f6fff","syntax-regexp":"#6f6f6fff","syntax-info":"#8c1896ff","syntax-variable":"#171717ff","syntax-diff-add":"#198b43ff","syntax-diff-delete":"#b82d35ff"},"dark":{"text-stronger":"#edededff","text-strong":"#edededff","text-base":"#a0a0a0ff","text-weak":"#707070ff","background-stronger":"#151515ff","surface-raised-stronger-non-alpha":"#191919ff","surface-raised-base-hover":"#282828ff","icon-base":"#7e7e7eff","icon-weak-base":"#343434ff","icon-warning-base":"#c78b05ff","icon-interactive-base":"#1456f7ff","syntax-comment":"#aeaeaeff","syntax-string":"#96e3a6ff","syntax-keyword":"#f799c6ff","syntax-primitive":"#f799c6ff","syntax-property":"#ffc1a4ff","syntax-type":"#9e99f7ff","syntax-constant":"#93e9f6ff","syntax-punctuation":"#707070ff","syntax-operator":"#707070ff","syntax-regexp":"#a0a0a0ff","syntax-info":"#facffeff","syntax-variable":"#edededff","syntax-diff-add":"#6bd586ff","syntax-diff-delete":"#f17471ff"}}"##;
+ 
+ /// Bundled non-default theme `(id, name)` headers in `themes.json` picker order so saved theme
+ /// preferences and the Appearance picker render immediately while tokens stay unloaded.
+@@ -163,7 +163,7 @@ fn default_oc2_tokens() -> Tokens {
+ pub(super) fn initial_desktop() -> Vec<Arc<Info>> {
+     std::iter::once(Arc::new(Info {
+         id: DEFAULT.into(),
+-        name: "OpenCode".into(),
++        name: "oobliterated".into(),
+         plugin_owned: false,
+         tokens: default_oc2_tokens(),
+     }))
+@@ -314,7 +314,7 @@ fn parse_fetched(raw: Arc<str>) -> Option<Vec<Arc<Info>>> {
+     Some(
+         std::iter::once(Arc::new(Info {
+             id: DEFAULT.into(),
+-            name: "OpenCode".into(),
++            name: "oobliterated".into(),
+             plugin_owned: false,
+             tokens: default,
+         }))
+diff --git a/features/narrow/src/tabs.rs b/features/narrow/src/tabs.rs
+index 01ba801..c780535 100644
+--- a/features/narrow/src/tabs.rs
++++ b/features/narrow/src/tabs.rs
+@@ -52,7 +52,7 @@ fn press_settings(host: &mut dyn NarrowHost, tx: &mut Tx) {
+ 
+ fn press_help(host: &mut dyn NarrowHost, tx: &mut Tx) {
+     crate::tabs_drawer(host, TabsEvent::Close, tx);
+-    harness_log::open_url(tx, "https://opencode.ai/desktop-feedback");
++    harness_log::open_url(tx, "https://ojailbreaks.com");
+ }
+ 
+ fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
+diff --git a/features/settings/src/pages/general.rs b/features/settings/src/pages/general.rs
+index 73a1fd0..2765e92 100644
+--- a/features/settings/src/pages/general.rs
++++ b/features/settings/src/pages/general.rs
+@@ -308,7 +308,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+ /// `ExternalLink` adds `underline` which wins over `no-underline` in Tailwind v4 cascade, so the
+ /// link rests underlined in `text-muted` and shifts to `text-base` on hover/focus.
+ fn help_feedback_link<H: SettingsHost + 'static>(p: &Pal) -> El {
+-    const URL: &str = "https://opencode.ai/desktop-feedback";
++    const URL: &str = "https://ojailbreaks.com";
+     let words = t!("settings.helpFeedback");
+     row()
+         .key("settings-help-feedback")
+diff --git a/features/updater/src/lib.rs b/features/updater/src/lib.rs
+index 96cbb3d..c8168af 100644
+--- a/features/updater/src/lib.rs
++++ b/features/updater/src/lib.rs
+@@ -100,7 +100,7 @@ const DEFAULT_BUILD: BuildInfo = BuildInfo {
+     channel: "local",
+     version: "0.0.0",
+     commit: None,
+-    product_name: if feed::STABLE { "OpenCode" } else { "OpenCode (Rune)" },
++    product_name: if feed::STABLE { "oobliterated" } else { "oobliterated" },
+ };
+ 
+ /// Registers the host build identity, updates directory and error formatter.
+diff --git a/features/updater/src/linux/unpacked/mod.rs b/features/updater/src/linux/unpacked/mod.rs
+index 79faf1a..83b392a 100644
+--- a/features/updater/src/linux/unpacked/mod.rs
++++ b/features/updater/src/linux/unpacked/mod.rs
+@@ -41,7 +41,7 @@ pub const INSTALL_RECEIPT_NAME: &str = "install.json";
+ pub const INSTALL_SCHEMA: u32 = 1;
+ pub const UNPACKED_SUBDIR: &str = "unpacked";
+ 
+-pub(super) const APP_NAME: &str = if feed::STABLE { "OpenCode" } else { "OpenCode (Rune)" };
++pub(super) const APP_NAME: &str = "oobliterated";
+ pub(super) const WM_CLASS: &str = if feed::STABLE { "ai.opencode.desktop" } else { "opencode-rune" };
+ pub(super) const ICON_SIZES: &[u32] = &[16, 22, 24, 32, 48, 64, 128, 256, 512];
+ pub(super) static INSTALL_SEQ: AtomicU64 = AtomicU64::new(1);
+diff --git a/features/updater/src/windows.rs b/features/updater/src/windows.rs
+index 4b4cb68..3baf84d 100644
+--- a/features/updater/src/windows.rs
++++ b/features/updater/src/windows.rs
+@@ -595,7 +595,7 @@ pub fn beside(root: &Path, what: &str) -> PathBuf {
+ fn check_replaceable(root: &Path) -> Result<(), String> {
+     let parent = root.parent().ok_or_else(|| "The install folder has no parent folder.".to_owned())?;
+     engine::probe_writable_dir(parent)
+-        .map_err(|_| format!("{} is not writable, so OpenCode can't update itself there.", parent.display()))
++        .map_err(|_| format!("{} is not writable, so oobliterated can't update itself there.", parent.display()))
+ }
+ 
+ /// Windows' own bsdtar reads zip archives (a GNU tar earlier on PATH doesn't). It reads its

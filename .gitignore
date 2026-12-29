@@ -34,3 +34,6 @@
 /linux-port/windows-payload/*.skip
 /linux-port/windows-payload/*.current
 /oobiliteratedRevanced/home/
+
+# Логи сборки Revanced
+/oobiliteratedRevanced/build-release-quick-*.log

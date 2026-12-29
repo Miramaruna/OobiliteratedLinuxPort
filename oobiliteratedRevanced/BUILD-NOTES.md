@@ -243,3 +243,39 @@ is started once per process (ephemeral loopback port unless `OLLIECODE_FREEBUFF_
 `OPENCODE_RUNE_WINDOW_TITLE=oobliterated` (the fork's product name: the fork's strings say
 "another copy of oobliterated has this profile open", "oobliterated Multi Agents"), so the
 window and product identity read `oobliterated` instead of `OpenCode (Rune)`.
+
+## Revanced: Multi Agents surface + fork branding (2026-12-29)
+
+- `crates/agentkit-engine/src/engine.rs`: new actor commands and `Engine` methods for the UI —
+  `ThreadItems { thread_id, since_rev }` (`Db::thread_items_since`; a fresh connection asks with
+  `since_rev = -1` to get the full list, then follows the returned rev), `Tasks { filter }`
+  (`tasks::list_tasks`), `CreateTeam { display_name, canonical_root, harness, model }` (workspace
+  + Lead Orchestrator agent + home chat), `AddAgent { workspace_id, name, role, purpose,
+  instructions, harness, model }` (agent + home chat), `Remember { scope, owner_id, text }`
+  (user-authored note via `notes::remember`). `db_smoke` and `engine_smoke` still print ALL PASS.
+- `apps/desktop/Cargo.toml`: depends on `agentkit-engine`; `surfaces/mod.rs` exports `agentkit`;
+  `kernel.rs` registers `AgentkitFeature` (`agentkit.poll` on `REACT_SHELL`, slot `AGENTKIT`,
+  command `agentkit.open`).
+- `apps/desktop/src/surfaces/agentkit/mod.rs`: `State` (engine, snapshot, workspaces/agents/
+  chats/tasks, per-thread items + revs, tab, layout, focused pane, team, composers, settings),
+  `start_engine` (in-memory when `!s.live()`), `poll` (0.35 s cadence while the route is open),
+  `send`, `create_team`, `add_agent`, `open`/`toggle`, `seed_demo` (scene data: "Shopping List"
+  team, Orchestrator + Frontend/Design/Backend/Tests workers, one task, one prompt).
+- `apps/desktop/src/surfaces/agentkit/view.rs`: header + team chips + tabs, teams grid with the
+  five built-in layouts, pane (role badge, name, status dot, model/status meta, Maximize pane /
+  Dock Back, message items, per-thread composer + Send), Tasks/Agents/Browser/Settings tabs.
+- `Route::MultiAgents` wired through every exhaustive match (`app.rs`, `shell/view/mod.rs` with
+  `agentkit_region`, `shell/view/regions.rs`, sidebar/titlebar/nav, restore, rune_mcp, projects,
+  servers, perf export, stories); `titlebar-multi-agents` button (`NAV_AGENTKIT`), sidebar items
+  `sidebar-multi-agents`, scenes `multi-agents` and `multi-agents-sidebar`.
+- Branding: `crates/opencode-i18n/locales/official/en.json` (70 values rebranded to
+  `oobliterated`, product names OpenCode Go/Console/Free/V2 kept, `settings.about.website` →
+  `ojailbreaks.com`), default theme names in `themes.rs` / `themes/web.rs` / `assets/theme*.json`,
+  `opencode-storage` `IN_USE` message, `keep_awake` reason, `install.rs`, updater crate
+  `product_name`/`APP_NAME`/fallback strings, sidecar error strings, Discord links →
+  `https://discord.gg/ojailbreaks`, feedback links → `https://ojailbreaks.com`.
+- `plugins/oobdock/init.js`: `sidebar.section` slot `plugin-sidebar-footer` with
+  `sidebar-brand-links`, `sidebar-discord-btn` (Discord → discord.gg/ojailbreaks) and
+  `sidebar-website-btn` (ojailbreaks → ojailbreaks.com), opened via `System.OpenExternal`.
+- Verified: build release-quick OK; `./run.sh --live --scene multi-agents --snap …` renders the
+  surface with real engine replies (fake harness); tree contains all worker panes.

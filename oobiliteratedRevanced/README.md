@@ -119,8 +119,29 @@
 - [x] `build.sh` — сборка Revanced: `sync-plugins.sh` + `cargo build --locked -p
   opencode-desktop --profile release-quick --offline` с `OPENCODE_RUNE_WINDOW_TITLE=oobliterated`
   (форковое имя окна/продукта вместо «OpenCode (Rune)»)
-- [ ] Multi Agents UI в десктопе (`apps/desktop/src/surfaces/agentkit/*`): грид чатов/команд,
-  dock, «oobliterated Multi Agents» — самый большой оставшийся кусок
+- [x] Multi Agents UI в десктопе (`apps/desktop/src/surfaces/agentkit/{mod,view}.rs`):
+  собственный маршрут `Route::MultiAgents`, кнопка `titlebar-multi-agents` (иконка куба) в
+  титлбаре и пункт `sidebar-multi-agents` в сайдбаре, команда `agentkit.open`; поверхность
+  поднимает `agentkit-engine` in-process (`Db::open_default()` — `$XDG_DATA_HOME/
+  olliecode-agentkit.stable/agentkit.db`, в fixture/headless — in-memory), опрашивает
+  snapshot/teams/tasks/thread_items и рисует грид чатов команды (Orchestrator + воркеры),
+  вкладки Teams / Tasks / Agents / Browser / Settings, 5 встроенных layouts (`builtin.boss_left`,
+  `boss_top`, `focus_boss`, `even_grid`, `cascade`), Dock/Maximize pane/Back to grid, композер
+  и отправку промптов (`enqueue_prompt`), создание команды/воркера, Engine Mode
+  (Offline Test Mode (Free) / Live AI), Max Visible Chats, заметки («Something to remember»).
+  Сцена `multi-agents` (+ `multi-agents-sidebar`) для headless-снимков
+- [x] Брендинг форка: `en.json` (70 строк «OpenCode» → «oobliterated», `settings.about.website`
+  → `ojailbreaks.com`), имена тем `OpenCode` → `oobliterated`, `another copy of oobliterated
+  has this profile open`, `oobliterated active sessions`, `Download oobliterated`/апдейтер,
+  `oobliterated CLI executable not found…`, Discord-ссылки → `https://discord.gg/ojailbreaks`,
+  `Help & feedback` → `https://ojailbreaks.com`, подпись окна `oobliterated`
+- [x] Футер сайдбара как в форке (`plugin-sidebar-footer` / `sidebar-brand-links`):
+  кнопки `sidebar-discord-btn` (Discord → discord.gg/ojailbreaks) и `sidebar-website-btn`
+  (ojailbreaks → ojailbreaks.com) добавлены слотом `sidebar.section` в плагин `oobdock`
+- [ ] Остальные форковые фичи десктопа: What's New / changelog форка (`shell/news.rs`),
+  папки/пины чатов (`shell/tabs/chat_org.rs`), Oobliterated Skill Vault (`surfaces/skills`),
+  `surfaces/usage`, обои/косметика (`wallpaper.rs`, `logo_ring.rs`, `slime_*.rs`, `snow.rs`),
+  `folder_trust.rs`, `agent_alerts.rs`, голос Whisper под Linux
 - [ ] Форковый апдейтер/R2-фид на уровне десктопа (плагин `olliecode` уже умеет `r2-updates`)
 
 ## Запуск
@@ -145,6 +166,32 @@
 `build.rs` апстрима (пропатчен) встраивает `plugins/olliecode/psbc/*.psbc` как есть
 (`contributions.txt`), а `plugins/oobdock/*.js` компилирует в `.psbc` штатным
 компилятором psychoscript.
+
+## Multi Agents (AgentKit)
+
+Форковая поверхность Multi Agents перенесена в `apps/desktop/src/surfaces/agentkit/`:
+
+- `mod.rs` — состояние (`Slot<State>`), ленивый старт `agentkit-engine` (`Db::open_default()`
+  или in-memory в fixture-режиме), опрос snapshot / teams / tasks / `thread_items` с
+  ревизиями, `send` (enqueue_prompt), `create_team`, `add_agent`, `remember`, `toggle`/`open`
+  и фича `agentkit.open` (секция view в палитре команд).
+- `view.rs` — заголовок «Multi Agents» с командами (team chips) и вкладками Teams / Tasks /
+  Agents / Browser / Settings, грид панелей чатов (бейдж роли, имя агента, статус-точка,
+  модель, Dock/Maximize pane/Back to grid, лента сообщений prompt/reply/tool/notice/error/
+  question, композер с Send), 5 layouts (`builtin.boss_left`, `builtin.boss_top`,
+  `builtin.focus_boss`, `builtin.even_grid`, `builtin.cascade`), вкладки Tasks (колонки To do /
+  In progress / Handed in / Waiting on you / Done), Agents (список агентов), Browser (сайты из
+  snapshot) и Settings (Engine Mode Offline Test Mode (Free) / Live AI, Max Visible Chats,
+  подсказки, заметка «Something to remember»).
+- Точка входа: иконка куба в титлбаре (`titlebar-multi-agents`), пункт `sidebar-multi-agents`
+  в сайдбаре (и в классическом, и в новом navigation list), команда `agentkit.open`.
+- Движок: в `agentkit-engine` добавлены UI-команды `ThreadItems`, `Tasks`, `CreateTeam`,
+  `AddAgent`, `Remember` и методы `Engine::{thread_items, tasks, create_team, add_agent,
+  remember}`.
+- Headless-снимки: `./run.sh --live --scene multi-agents --snap out.png --tree out.json`
+  (и `--scene multi-agents-sidebar` с открытым сайдбаром); сцена создаёт in-memory команду
+  «Shopping List» с Orchestrator, воркерами Frontend/Design/Backend/Tests, задачей и
+  промптом, который fake-harness тут же отвечает.
 
 ## Как устроен split-dock
 
