@@ -153,6 +153,11 @@
 `run.sh` кладёт `opencode-cli` (обёртка над `../linux-port/cli`) рядом с бинарём десктопа,
 выставляет `RUNE_DIRS_ROOT=home/rune` и `XDG_*` на `../linux-port/home/*`.
 
+Пункт меню **oobliterated (Rune) — Linux port** (`~/.local/share/applications/oobliterated-rune.desktop`
+→ `linux-port/desktop/launch.sh`) запускает именно Revanced-сборку (`oobiliteratedRevanced/run.sh`),
+если она собрана; иначе — локальную копию `linux-port/desktop/opencode-rune` (она тоже обновлена
+до последней Revanced-сборки).
+
 ## Сборка
 
 ```bash

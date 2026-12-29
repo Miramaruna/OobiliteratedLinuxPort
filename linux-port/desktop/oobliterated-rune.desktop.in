@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=oobliterated (Rune) — Linux port
-Comment=oobliterated CLI 2027.2.21.47 + OpenCode Rune desktop (native Linux)
+Comment=oobliterated 2027.2.21.47 (Revanced): native Linux desktop with Multi Agents, split dock, Freebuff/FreeCode/FreePi/Qoder, Network Shield, Auto JB
 Exec=@PORT_DIR@/desktop/launch.sh %u
 Icon=@PORT_DIR@/desktop/oobliterated.png
 Terminal=false

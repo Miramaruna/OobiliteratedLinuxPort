@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PORT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PORT_DIR="/home/mirtemir/WORKSTUFF/OOBILITERATEDLINUXPORT/linux-port"
 unset https_proxy HTTPS_PROXY http_proxy HTTP_PROXY ALL_PROXY all_proxy
 unset OPENCODE_API_KEY
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$PORT_DIR/home/data}"
