@@ -24,7 +24,13 @@
 /linux-port/windows-payload/*.id2
 /linux-port/windows-payload/*.nam
 /linux-port/windows-payload/*.til
+/linux-port/windows-payload/*.i64
 /linux-port/windows-payload/*.c
 /linux-port/windows-payload/*.$$$
-/linux-port/windows-payload/*.decomp.c*
+/linux-port/windows-payload/*.decomp*
+/linux-port/windows-payload/*.full.c
+/linux-port/windows-payload/*.fork.c
+/linux-port/windows-payload/*.done
+/linux-port/windows-payload/*.skip
+/linux-port/windows-payload/*.current
 /oobiliteratedRevanced/home/
