@@ -86,11 +86,24 @@
   ECDSA P-256 CA, per-host сертификаты, rewrite Freebuff/Codebuff, retry/failover):
   `apps/desktop/src/workspace/servers/sidecar/freebuff_wire/*` компилируется в составе
   десктопа (пока не стартует — интеграция в sidecar впереди)
-- [ ] `agentkit-engine` (Multi Agents): частично написан (`crates/agentkit-engine/src/`:
-  `db` v38 + миграции/бэкапы/ревизии, `engine/{state,runs,teams,tasks,notes,locks,
-  milestones,messages,snapshot,context}`, `harnesses`, `browser_bridge`, `model`, `paths`,
-  `ids`, `examples/db_smoke.rs`), не хватает `engine.rs` (актор `Engine`/`ActorMsg`),
-  `mcp.rs` (loopback JSON-RPC) и `mcp_tools.rs` — крейт пока не собирается
+- [x] `agentkit-engine` (Multi Agents) собирается и проходит smoke:
+  `cargo run --offline -p agentkit-engine --example db_smoke` → ALL PASS (схема v38, ревизии,
+  бэкапы/restore, `engine.lock`, `NewerSchema`, `Damaged`, миграции v25/v37→v38);
+  `--example engine_smoke` → ALL PASS: boot → workspace/agent/chat → prompt → fake-harness
+  стримит 4 чанка → settle → полный ответ в `agentkit_thread_items` (109 символов) →
+  `Engine::snapshot`/`changes_since` → MCP loopback (`/mcp`, bearer: 401 без токена,
+  `initialize`, `tools/list` = 30 инструментов `mcp__agentkit__*`, `tools/call`)
+  — добавлены `src/engine.rs` (актор `Engine`: команды, `ActorMsg::Event`, `Effect`-применение,
+  `pump()` очереди, `EngineSnapshot`/`EngineChanges`, `IntoDb`, `shutdown`), `src/mcp.rs`
+  (HTTP/1.1 JSON-RPC 2.0 на `127.0.0.1:0`, bearer за постоянное время, лимит тела 1 МиБ),
+  `src/mcp_tools.rs` (30 инструментов: агенты, сообщения, заметки, локи, задачи/handoff,
+  milestones/run_check, браузер через `NullBrowserBridge`), `examples/engine_smoke.rs`;
+  исправлены запросы `snapshot.rs` под фактическую схему (`agentkit_provider_holds`,
+  `agentkit_browser_sites.site`, `agentkit_allowed_commands`), `HarnessProbe` в `model.rs`,
+  импорт `query::latest_unresolved_handoff`, `ApprovalState::Approved`
+- [ ] P3 harness-адаптеры: в движке пока только `fake`; `custom-cli`, `openai-compat`,
+  `claude-code`, `codex`, `gemini`, `opencode`, `freebuff` завершают run ошибкой
+  «the … harness is not wired into the engine yet»
 - [ ] Интеграция `freebuff_wire` в sidecar/десктоп (старт по `OLLIECODE_FREEBUFF_WIRE`)
 - [ ] Multi Agents UI (`apps/desktop/src/surfaces/agentkit/*`)
 - [ ] Форковые фичи десктопа/брендинг/апдейтер (см. `recon/fork-report.md` §6)

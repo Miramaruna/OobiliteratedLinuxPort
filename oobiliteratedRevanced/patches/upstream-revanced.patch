@@ -4014,6 +4014,163 @@ index 0000000..25afa59
 +    check_migration_from_v25();
 +    println!("[smoke] ALL PASS");
 +}
+diff --git a/crates/agentkit-engine/examples/engine_smoke.rs b/crates/agentkit-engine/examples/engine_smoke.rs
+new file mode 100644
+index 0000000..f474435
+--- /dev/null
++++ b/crates/agentkit-engine/examples/engine_smoke.rs
+@@ -0,0 +1,151 @@
++//! End-to-end smoke for the engine actor: in-memory DB → boot → workspace/agent/chat → prompt →
++//! fake run settles → snapshot and transcript; then the loopback MCP server (auth, initialize,
++//! tools/list, tools/call).
++//!
++//! Run: `cargo run --offline -p agentkit-engine --example engine_smoke`
++
++use std::io::{Read, Write};
++use std::net::TcpStream;
++use std::thread;
++use std::time::{Duration, Instant};
++
++use serde_json::{json, Value};
++
++use agentkit_engine::engine::context::Caller;
++use agentkit_engine::engine::{teams, Engine, EngineConfig};
++use agentkit_engine::model::{AgentRole, PromptSource};
++use agentkit_engine::Db;
++
++fn main() -> Result<(), Box<dyn std::error::Error>> {
++    println!("[engine-smoke] temp DB + engine boot");
++    let dir = std::env::temp_dir().join(format!("agentkit-engine-smoke-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir)?;
++    let db_path = dir.join("agentkit.db");
++    let db = Db::open(&db_path)?;
++    let engine = Engine::start(db, EngineConfig::default())?;
++    println!("[engine-smoke] mcp port {} url {}", engine.mcp_port(), engine.mcp_url());
++
++    let workspace = engine.create_workspace(teams::NewWorkspace {
++        display_name: "Smoke".into(),
++        canonical_root: "/tmp/agentkit-smoke".into(),
++    })?;
++    let workspace_id = workspace["id"].as_str().unwrap_or_default().to_string();
++    let agent = engine.create_agent(teams::NewAgent {
++        name: "Boss".into(),
++        role: Some(AgentRole::Orchestrator),
++        harness: Some("fake".into()),
++        cwd: "/tmp/agentkit-smoke".into(),
++        purpose: "smoke".into(),
++        instructions: String::new(),
++        color: 0,
++        model: None,
++        effort: None,
++        access: None,
++    })?;
++    let agent_id = agent["id"].as_str().unwrap_or_default().to_string();
++    let chat = engine.create_chat(teams::NewChat {
++        agent_id: agent_id.clone(),
++        workspace_id: Some(workspace_id.clone()),
++        title: "smoke chat".into(),
++        harness: Some("fake".into()),
++        cwd: None,
++        model: None,
++        effort: None,
++        access: None,
++    })?;
++    let thread_id = chat["id"].as_str().unwrap_or_default().to_string();
++    println!("[engine-smoke] workspace {workspace_id} agent {agent_id} chat {thread_id}");
++
++    engine.enqueue_prompt(&thread_id, "hello from the smoke", PromptSource::User)?;
++
++    // The fake run streams five chunks over ~75 ms and then settles.
++    let deadline = Instant::now() + Duration::from_secs(10);
++    let mut snap = engine.snapshot()?;
++    while Instant::now() < deadline && snap.rev == 0 {
++        thread::sleep(Duration::from_millis(20));
++        snap = engine.snapshot()?;
++    }
++    assert_eq!(snap.queued_prompts, 0, "prompt left the queue");
++    thread::sleep(Duration::from_millis(400));
++    snap = engine.snapshot()?;
++    assert!(snap.rev > 0, "the actor advanced its revision");
++
++    let changes = engine.changes_since(0)?;
++    println!("[engine-smoke] snapshot rev {} thread_revs {:?}", snap.rev, changes.thread_revs);
++    assert!(
++        changes.thread_revs.iter().any(|rev| rev.thread_id == thread_id && rev.rev > 0),
++        "thread revision moved"
++    );
++
++    // MCP over loopback HTTP.
++    let url = engine.mcp_url();
++    let port: u16 = url.rsplit(':').next().and_then(|rest| rest.split('/').next()).and_then(|p| p.parse().ok()).unwrap_or(0);
++    assert!(port > 0, "mcp port");
++    let unauthorized = http_post(port, None, &json!({"jsonrpc":"2.0","id":1,"method":"ping"}).to_string());
++    assert!(unauthorized.starts_with("HTTP/1.1 401"), "no bearer → 401: {unauthorized}");
++    let init = http_post(port, Some(engine.mcp_token()), &json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}).to_string());
++    assert!(init.contains("agentkit-engine"), "initialize: {init}");
++    let listed = http_post(port, Some(engine.mcp_token()), &json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}).to_string());
++    let body = listed.split("\r\n\r\n").nth(1).unwrap_or("");
++    let parsed: Value = serde_json::from_str(body)?;
++    let tools = parsed["result"]["tools"].as_array().cloned().unwrap_or_default();
++    println!("[engine-smoke] mcp tools: {}", tools.len());
++    assert_eq!(tools.len(), 30, "30 mcp__agentkit__* tools");
++    let call = http_post(
++        port,
++        Some(engine.mcp_token()),
++        &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"mcp__agentkit__list_agents","arguments":{}}}).to_string(),
++    );
++    assert!(call.contains("Boss"), "tools/call list_agents: {call}");
++
++    engine.shutdown();
++
++    // The transcript: the prompt item and the streamed fake reply.
++    let reopened = Db::open(&db_path)?;
++    let items: Vec<(String, String)> = reopened.with_conn(|conn| {
++        let mut stmt = conn.prepare(
++            "SELECT item_type, text FROM agentkit_thread_items WHERE thread_id = ?1 ORDER BY position",
++        )?;
++        let rows = stmt.query_map([&thread_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
++        Ok(rows.collect::<Result<Vec<_>, _>>()?)
++    })?;
++    let reply = items
++        .iter()
++        .find(|(kind, _)| kind == "reply")
++        .map(|(_, text)| text.clone())
++        .unwrap_or_default();
++    assert_eq!(
++        reply,
++        "Sim (Fake): received hello from the smoke. This is a canned reply from the fake harness; no model was called.",
++        "the whole streamed reply is stored: {items:?}"
++    );
++    println!("[engine-smoke] thread items: {} (reply: {} chars: {reply:?})", items.len(), reply.len());
++    let events: Vec<(i64, String, String, String)> = reopened.with_conn(|conn| {
++        let mut stmt = conn.prepare("SELECT seq, stream, kind, raw FROM agentkit_run_events ORDER BY seq")?;
++        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?;
++        Ok(rows.collect::<Result<Vec<_>, _>>()?)
++    })?;
++    let stdout_chunks = events.iter().filter(|(_, stream, kind, _)| stream == "stdout" && kind == "text").count();
++    assert_eq!(stdout_chunks, 4, "four streamed chunks: {events:?}");
++    assert!(events.iter().any(|(_, _, kind, _)| kind == "state"), "state events recorded");
++    drop(reopened);
++    let _ = std::fs::remove_dir_all(&dir);
++    println!("[engine-smoke] ALL PASS");
++    Ok(())
++}
++
++fn http_post(port: u16, token: Option<&str>, body: &str) -> String {
++    let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect mcp");
++    let auth = token
++        .map(|t| format!("Authorization: Bearer {t}\r\n"))
++        .unwrap_or_default();
++    let request = format!(
++        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{auth}Connection: close\r\n\r\n{body}",
++        body.len()
++    );
++    stream.write_all(request.as_bytes()).expect("write");
++    let mut response = String::new();
++    stream.read_to_string(&mut response).expect("read");
++    response
++}
 diff --git a/crates/agentkit-engine/src/browser_bridge.rs b/crates/agentkit-engine/src/browser_bridge.rs
 new file mode 100644
 index 0000000..dfa5ef0
@@ -6569,6 +6726,670 @@ index 0000000..51c84fd
 +    };
 +    Some(target)
 +}
+diff --git a/crates/agentkit-engine/src/engine.rs b/crates/agentkit-engine/src/engine.rs
+new file mode 100644
+index 0000000..f376706
+--- /dev/null
++++ b/crates/agentkit-engine/src/engine.rs
+@@ -0,0 +1,658 @@
++//! The engine actor: one thread owns the [`Db`] and the in-memory run state.
++//!
++//! UI and MCP callers send an [`EngineCommand`] over an mpsc channel and wait for a
++//! `Result<Reply, EngineError>` on a oneshot channel. Harness threads report back with
++//! [`ActorMsg::Event`]s. Every state transition goes through [`state::step`], whose [`Effect`]s
++//! the actor applies against the database in order.
++
++pub mod context;
++pub mod locks;
++pub mod messages;
++pub mod milestones;
++pub mod notes;
++pub mod runs;
++pub mod snapshot;
++pub mod state;
++pub mod tasks;
++pub mod teams;
++
++pub use snapshot::EngineSnapshot;
++
++use std::collections::BTreeMap;
++use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::mpsc::{self, Receiver, Sender};
++use std::sync::{Arc, Mutex};
++use std::thread::{self, JoinHandle};
++use std::time::Duration;
++
++use serde::{Deserialize, Serialize};
++use serde_json::{json, Value};
++
++use crate::db::{Db, DbError};
++use crate::harnesses::{fake, HarnessKind};
++use crate::ids;
++use crate::mcp::McpServer;
++use crate::model::{PromptKind, PromptSource, RunState};
++use state::{ActiveRun, Effect, EngineEvent, EngineState, RunOutcome, step};
++
++/// How long a caller waits for the actor before giving up.
++pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
++
++/// Everything the engine needs to boot.
++#[derive(Debug, Clone)]
++pub struct EngineConfig {
++    /// How many runs may be active at once (the global slot limit).
++    pub max_concurrent_runs: usize,
++    /// Reflected in the snapshot (`auto_jb_enabled`).
++    pub auto_jb_enabled: bool,
++    /// Reflected in the snapshot (`egress`).
++    pub egress: Value,
++    /// Start the loopback MCP server on `127.0.0.1:0`.
++    pub mcp: bool,
++}
++
++impl Default for EngineConfig {
++    fn default() -> Self {
++        EngineConfig {
++            max_concurrent_runs: 2,
++            auto_jb_enabled: false,
++            egress: Value::Null,
++            mcp: true,
++        }
++    }
++}
++
++impl EngineConfig {
++    /// A config rooted at `data_dir` (the XDG data dir holding `agentkit.db`).
++    pub fn from_paths(data_dir: impl Into<PathBuf>) -> Self {
++        let _ = data_dir.into();
++        EngineConfig::default()
++    }
++}
++
++/// Anything an [`Engine`] can open its database from.
++pub trait IntoDb {
++    fn into_db(self) -> Result<Db, DbError>;
++}
++
++impl IntoDb for Db {
++    fn into_db(self) -> Result<Db, DbError> {
++        Ok(self)
++    }
++}
++
++impl IntoDb for &Path {
++    fn into_db(self) -> Result<Db, DbError> {
++        Db::open(self)
++    }
++}
++
++impl IntoDb for PathBuf {
++    fn into_db(self) -> Result<Db, DbError> {
++        Db::open(&self)
++    }
++}
++
++impl IntoDb for &str {
++    fn into_db(self) -> Result<Db, DbError> {
++        Db::open(self)
++    }
++}
++
++impl IntoDb for String {
++    fn into_db(self) -> Result<Db, DbError> {
++        Db::open(&self)
++    }
++}
++
++/// What the engine can fail with.
++#[derive(Debug, thiserror::Error)]
++pub enum EngineError {
++    #[error(transparent)]
++    Db(#[from] DbError),
++    #[error("{0}")]
++    Message(String),
++    #[error("the engine has stopped")]
++    Stopped,
++    #[error("the engine did not answer in time")]
++    Timeout,
++    #[error("i/o error: {0}")]
++    Io(#[from] std::io::Error),
++}
++
++/// One thread's revision counter in [`EngineChanges`].
++#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct ThreadRev {
++    pub thread_id: String,
++    pub rev: i64,
++}
++
++/// What changed since a revision: the actor's change counter, the changed kinds and the
++/// per-thread revisions from `agentkit_thread_rev`.
++#[derive(Debug, Clone, Default, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct EngineChanges {
++    pub rev: u64,
++    pub kinds: Vec<String>,
++    pub thread_revs: Vec<ThreadRev>,
++}
++
++/// A message the actor thread receives.
++pub enum ActorMsg {
++    /// A run lifecycle event from a harness thread or the actor itself.
++    Event(EngineEvent),
++    /// A command from a caller; the reply goes back on the given sender.
++    Command(EngineCommand, Sender<Result<Reply, EngineError>>),
++    /// Stop the actor after settling what it can.
++    Shutdown(Sender<()>),
++}
++
++/// Commands callers send to the actor.
++pub enum EngineCommand {
++    Snapshot,
++    ChangesSince(u64),
++    CreateWorkspace(teams::NewWorkspace),
++    CreateAgent(teams::NewAgent),
++    CreateChat(teams::NewChat),
++    Teams,
++    EnqueuePrompt {
++        thread_id: String,
++        text: String,
++        source: PromptSource,
++    },
++    StopThread(String),
++    StopAll,
++    SetAgentEffort {
++        agent_id: String,
++        effort: String,
++    },
++    RequestModelChange {
++        agent_id: String,
++        thread_id: Option<String>,
++        proposed_model: String,
++    },
++    ToolCall {
++        tool: String,
++        args: Value,
++        caller: context::Caller,
++    },
++    Backup,
++}
++
++/// What a command answers.
++pub enum Reply {
++    Unit,
++    Snapshot(Box<EngineSnapshot>),
++    Changes(EngineChanges),
++    Json(Value),
++}
++
++/// A handle to the running engine actor.
++pub struct Engine {
++    tx: Sender<ActorMsg>,
++    instance_id: String,
++    mcp: Mutex<Option<McpServer>>,
++    mcp_port: u16,
++    mcp_token: String,
++    join: Mutex<Option<JoinHandle<()>>>,
++}
++
++impl Engine {
++    /// Open the database, record the boot, recover runs left behind by other instances, start
++    /// the MCP server (when configured) and the actor thread.
++    pub fn start(db: impl IntoDb, config: EngineConfig) -> Result<Engine, EngineError> {
++        let db = db.into_db()?;
++        let instance_id = db.instance_id().to_string();
++        let now = ids::now_unix_ms();
++        db.with_conn(|conn| {
++            conn.execute(
++                "INSERT OR REPLACE INTO agentkit_engine_boots (instance_id, pid, started_at_unix_ms) VALUES (?1, ?2, ?3)",
++                rusqlite::params![&instance_id, std::process::id() as i64, now],
++            )?;
++            Ok(())
++        })?;
++        let recovered = runs::recover_stale_runs(&db, &instance_id)?;
++
++        let (tx, rx) = mpsc::channel::<ActorMsg>();
++        let token = new_token();
++        let (server, port) = if config.mcp {
++            let server = McpServer::start(token.clone(), tx.clone())?;
++            let port = server.port();
++            (Some(server), port)
++        } else {
++            (None, 0)
++        };
++
++        let actor_tx = tx.clone();
++        let actor_config = config.clone();
++        let actor_instance = instance_id.clone();
++        let join = thread::Builder::new()
++            .name("agentkit-engine".into())
++            .spawn(move || actor_loop(db, actor_instance, actor_config, recovered, port, rx, actor_tx))?;
++
++        Ok(Engine {
++            tx,
++            instance_id,
++            mcp: Mutex::new(server),
++            mcp_port: port,
++            mcp_token: token,
++            join: Mutex::new(Some(join)),
++        })
++    }
++
++    pub fn instance_id(&self) -> &str {
++        &self.instance_id
++    }
++
++    /// The MCP server's port (`0` when it is not running).
++    pub fn mcp_port(&self) -> u16 {
++        self.mcp_port
++    }
++
++    /// `http://127.0.0.1:<port>/mcp`, or an empty string when the server is off.
++    pub fn mcp_url(&self) -> String {
++        if self.mcp_port == 0 {
++            String::new()
++        } else {
++            format!("http://127.0.0.1:{}/mcp", self.mcp_port)
++        }
++    }
++
++    /// The bearer token every MCP request must carry.
++    pub fn mcp_token(&self) -> &str {
++        &self.mcp_token
++    }
++
++    fn call(&self, command: EngineCommand) -> Result<Reply, EngineError> {
++        let (reply_tx, reply_rx) = mpsc::channel();
++        self.tx
++            .send(ActorMsg::Command(command, reply_tx))
++            .map_err(|_| EngineError::Stopped)?;
++        reply_rx.recv_timeout(CALL_TIMEOUT).map_err(|err| match err {
++            mpsc::RecvTimeoutError::Timeout => EngineError::Timeout,
++            mpsc::RecvTimeoutError::Disconnected => EngineError::Stopped,
++        })?
++    }
++
++    pub fn snapshot(&self) -> Result<EngineSnapshot, EngineError> {
++        match self.call(EngineCommand::Snapshot)? {
++            Reply::Snapshot(snap) => Ok(*snap),
++            _ => Err(EngineError::Message("unexpected reply".into())),
++        }
++    }
++
++    pub fn changes_since(&self, rev: u64) -> Result<EngineChanges, EngineError> {
++        match self.call(EngineCommand::ChangesSince(rev))? {
++            Reply::Changes(changes) => Ok(changes),
++            _ => Err(EngineError::Message("unexpected reply".into())),
++        }
++    }
++
++    fn json(&self, command: EngineCommand) -> Result<Value, EngineError> {
++        match self.call(command)? {
++            Reply::Json(value) => Ok(value),
++            Reply::Unit => Ok(Value::Null),
++            _ => Err(EngineError::Message("unexpected reply".into())),
++        }
++    }
++
++    pub fn create_workspace(&self, new: teams::NewWorkspace) -> Result<Value, EngineError> {
++        self.json(EngineCommand::CreateWorkspace(new))
++    }
++
++    pub fn create_agent(&self, new: teams::NewAgent) -> Result<Value, EngineError> {
++        self.json(EngineCommand::CreateAgent(new))
++    }
++
++    pub fn create_chat(&self, new: teams::NewChat) -> Result<Value, EngineError> {
++        self.json(EngineCommand::CreateChat(new))
++    }
++
++    pub fn teams(&self) -> Result<Value, EngineError> {
++        self.json(EngineCommand::Teams)
++    }
++
++    pub fn enqueue_prompt(
++        &self,
++        thread_id: &str,
++        text: &str,
++        source: PromptSource,
++    ) -> Result<Value, EngineError> {
++        self.json(EngineCommand::EnqueuePrompt {
++            thread_id: thread_id.to_string(),
++            text: text.to_string(),
++            source,
++        })
++    }
++
++    pub fn stop_thread(&self, thread_id: &str) -> Result<(), EngineError> {
++        self.json(EngineCommand::StopThread(thread_id.to_string()))?;
++        Ok(())
++    }
++
++    pub fn stop_all(&self) -> Result<(), EngineError> {
++        self.json(EngineCommand::StopAll)?;
++        Ok(())
++    }
++
++    pub fn set_agent_effort(&self, agent_id: &str, effort: &str) -> Result<Value, EngineError> {
++        self.json(EngineCommand::SetAgentEffort {
++            agent_id: agent_id.to_string(),
++            effort: effort.to_string(),
++        })
++    }
++
++    pub fn request_model_change(
++        &self,
++        agent_id: &str,
++        proposed_model: &str,
++        thread_id: Option<&str>,
++    ) -> Result<Value, EngineError> {
++        self.json(EngineCommand::RequestModelChange {
++            agent_id: agent_id.to_string(),
++            thread_id: thread_id.map(str::to_owned),
++            proposed_model: proposed_model.to_string(),
++        })
++    }
++
++    /// Run one `mcp__agentkit__*` tool by name, as the given caller.
++    pub fn tool_call(
++        &self,
++        tool: &str,
++        args: Value,
++        caller: context::Caller,
++    ) -> Result<Value, EngineError> {
++        self.json(EngineCommand::ToolCall { tool: tool.to_string(), args, caller })
++    }
++
++    pub fn backup(&self) -> Result<Value, EngineError> {
++        self.json(EngineCommand::Backup)
++    }
++
++    /// Stop the MCP server, ask the actor to stop (stopping active runs first) and wait for it.
++    pub fn shutdown(&self) {
++        if let Some(mut server) = self.mcp.lock().ok().and_then(|mut guard| guard.take()) {
++            server.shutdown();
++        }
++        let (done_tx, done_rx) = mpsc::channel();
++        if self.tx.send(ActorMsg::Shutdown(done_tx)).is_ok() {
++            let _ = done_rx.recv_timeout(Duration::from_secs(10));
++        }
++        if let Some(join) = self.join.lock().ok().and_then(|mut guard| guard.take()) {
++            let _ = join.join();
++        }
++    }
++}
++
++impl Drop for Engine {
++    fn drop(&mut self) {
++        let running = self.join.lock().map(|guard| guard.is_some()).unwrap_or(false);
++        if running {
++            self.shutdown();
++        }
++    }
++}
++
++fn new_token() -> String {
++    let mut bytes = [0u8; 32];
++    if getrandom::fill(&mut bytes).is_err() {
++        let fallback = format!("{}-{}", std::process::id(), ids::now_unix_ms());
++        return fallback;
++    }
++    let mut out = String::with_capacity(bytes.len() * 2);
++    for byte in bytes {
++        use std::fmt::Write as _;
++        let _ = write!(out, "{byte:02x}");
++    }
++    out
++}
++
++struct Actor {
++    db: Db,
++    instance_id: String,
++    config: EngineConfig,
++    state: EngineState,
++    changes: EngineChanges,
++    stops: BTreeMap<String, Arc<AtomicBool>>,
++    tx: Sender<ActorMsg>,
++    mcp_port: u16,
++}
++
++fn actor_loop(
++    db: Db,
++    instance_id: String,
++    config: EngineConfig,
++    recovered: u32,
++    mcp_port: u16,
++    rx: Receiver<ActorMsg>,
++    tx: Sender<ActorMsg>,
++) {
++    let mut state = EngineState::default();
++    state.recovered_count = recovered;
++    let mut actor = Actor {
++        db,
++        instance_id,
++        config,
++        state,
++        changes: EngineChanges::default(),
++        stops: BTreeMap::new(),
++        tx,
++        mcp_port,
++    };
++    let mut shutdown: Option<Sender<()>> = None;
++    while shutdown.is_none() {
++        let Ok(first) = rx.recv() else { break };
++        let mut batch = vec![first];
++        while let Ok(msg) = rx.try_recv() {
++            batch.push(msg);
++        }
++        for msg in batch {
++            match msg {
++                ActorMsg::Event(event) => actor.on_event(event),
++                ActorMsg::Command(command, reply) => {
++                    let result = actor.on_command(command);
++                    let _ = reply.send(result);
++                }
++                ActorMsg::Shutdown(reply) => {
++                    shutdown = Some(reply);
++                }
++            }
++        }
++        actor.pump();
++    }
++    // Stop whatever is still running and wait for the settle events.
++    actor.on_event(EngineEvent::RequestStopAll);
++    let deadline = std::time::Instant::now() + Duration::from_secs(5);
++    while !actor.state.active.is_empty() && std::time::Instant::now() < deadline {
++        match rx.recv_timeout(Duration::from_millis(100)) {
++            Ok(ActorMsg::Event(event)) => actor.on_event(event),
++            Ok(ActorMsg::Shutdown(_)) => {}
++            Ok(ActorMsg::Command(_, reply)) => {
++                let _ = reply.send(Err(EngineError::Stopped));
++            }
++            Err(mpsc::RecvTimeoutError::Timeout) => {}
++            Err(mpsc::RecvTimeoutError::Disconnected) => break,
++        }
++    }
++    if let Some(reply) = shutdown {
++        let _ = reply.send(());
++    }
++}
++
++impl Actor {
++    fn on_event(&mut self, event: EngineEvent) {
++        let effects = step(&mut self.state, event);
++        self.apply(effects);
++    }
++
++    fn apply(&mut self, effects: Vec<Effect>) {
++        for effect in effects {
++            match effect {
++                Effect::MarkRunning { run_id } => {
++                    let _ = runs::mark_running(&self.db, &run_id);
++                }
++                Effect::AppendRunEvent { run_id, seq, stream, kind, text } => {
++                    let _ = runs::append_run_event(&self.db, &run_id, seq, stream, &kind, &text);
++                }
++                Effect::UpsertReply { run_id, thread_id, item_id, position, text, first } => {
++                    match runs::upsert_reply(&self.db, &thread_id, &run_id, &item_id, position, &text, first) {
++                        Ok(Some(pos)) => {
++                            if let Some(run) = self.state.active.get_mut(&run_id) {
++                                run.reply_position = Some(pos);
++                            }
++                        }
++                        Ok(None) => {}
++                        Err(_) => {}
++                    }
++                }
++                Effect::SettleRun { run_id, state, error } => {
++                    let _ = runs::settle_run(&self.db, &run_id, state, error.as_deref());
++                    self.stops.remove(&run_id);
++                }
++                Effect::SignalStop { run_id } => {
++                    if let Some(flag) = self.stops.get(&run_id) {
++                        flag.store(true, Ordering::SeqCst);
++                    }
++                }
++                Effect::Changed { kinds } => {
++                    self.changes.kinds = kinds;
++                }
++            }
++        }
++    }
++
++    /// Start queued prompts while a run slot is free.
++    fn pump(&mut self) {
++        let limit = self.config.max_concurrent_runs.max(1);
++        while self.state.active.len() < limit {
++            let prompt = match runs::next_eligible_prompt(&self.db) {
++                Ok(Some(prompt)) => prompt,
++                _ => break,
++            };
++            if self.state.active.values().any(|run| run.thread_id == prompt.thread_id) {
++                break;
++            }
++            let active: ActiveRun = match runs::start_run(&self.db, &self.instance_id, &prompt) {
++                Ok(active) => active,
++                Err(_) => break,
++            };
++            let run_id = active.run_id.clone();
++            let stop = Arc::new(AtomicBool::new(false));
++            self.stops.insert(run_id.clone(), stop.clone());
++            self.state.active.insert(run_id.clone(), active);
++            let harness = teams::get_chat(&self.db, &prompt.thread_id)
++                .map(|chat| chat.harness)
++                .unwrap_or_default();
++            if HarnessKind::parse(&harness) == HarnessKind::Fake {
++                let _ = fake::spawn_fake_run(run_id, prompt.prompt, self.tx.clone(), stop);
++            } else {
++                let _ = self.tx.send(ActorMsg::Event(EngineEvent::RunFinished {
++                    run_id,
++                    outcome: RunOutcome::Failed,
++                    error: Some(format!("the {harness} harness is not wired into the engine yet")),
++                }));
++            }
++        }
++    }
++
++    fn on_command(&mut self, command: EngineCommand) -> Result<Reply, EngineError> {
++        match command {
++            EngineCommand::Snapshot => {
++                let snap = snapshot::build_snapshot(
++                    &self.db,
++                    self.config.max_concurrent_runs,
++                    self.state.recovered_count,
++                    self.config.auto_jb_enabled,
++                    self.config.egress.clone(),
++                    self.mcp_port,
++                    self.state.change_rev,
++                )?;
++                Ok(Reply::Snapshot(Box::new(snap)))
++            }
++            EngineCommand::ChangesSince(_rev) => {
++                let thread_revs = self
++                    .db
++                    .thread_revs()?
++                    .into_iter()
++                    .map(|(thread_id, rev)| ThreadRev { thread_id, rev })
++                    .collect();
++                Ok(Reply::Changes(EngineChanges {
++                    rev: self.state.change_rev,
++                    kinds: self.changes.kinds.clone(),
++                    thread_revs,
++                }))
++            }
++            EngineCommand::CreateWorkspace(new) => {
++                let row = teams::create_workspace(&self.db, &new)?;
++                Ok(Reply::Json(serde_json::to_value(row).unwrap_or(Value::Null)))
++            }
++            EngineCommand::CreateAgent(new) => {
++                let row = teams::create_agent(&self.db, &new)?;
++                Ok(Reply::Json(serde_json::to_value(row).unwrap_or(Value::Null)))
++            }
++            EngineCommand::CreateChat(new) => {
++                let row = teams::create_chat(&self.db, &new)?;
++                Ok(Reply::Json(serde_json::to_value(row).unwrap_or(Value::Null)))
++            }
++            EngineCommand::Teams => {
++                let workspaces = teams::list_workspaces(&self.db)?;
++                let agents = teams::list_agents(&self.db)?;
++                let chats = teams::list_chats(&self.db, true)?;
++                Ok(Reply::Json(json!({
++                    "workspaces": workspaces,
++                    "agents": agents,
++                    "chats": chats,
++                })))
++            }
++            EngineCommand::EnqueuePrompt { thread_id, text, source } => {
++                let prompt = runs::enqueue_prompt(
++                    &self.db,
++                    &thread_id,
++                    &text,
++                    PromptKind::Prompt,
++                    source,
++                    None,
++                    None,
++                )?;
++                self.pump();
++                Ok(Reply::Json(serde_json::to_value(prompt).unwrap_or(Value::Null)))
++            }
++            EngineCommand::StopThread(thread_id) => {
++                self.on_event(EngineEvent::RequestStopThread { thread_id });
++                Ok(Reply::Unit)
++            }
++            EngineCommand::StopAll => {
++                self.on_event(EngineEvent::RequestStopAll);
++                Ok(Reply::Unit)
++            }
++            EngineCommand::SetAgentEffort { agent_id, effort } => {
++                let row = teams::set_agent_effort(&self.db, &agent_id, &effort)?;
++                Ok(Reply::Json(serde_json::to_value(row).unwrap_or(Value::Null)))
++            }
++            EngineCommand::RequestModelChange { agent_id, thread_id, proposed_model } => {
++                let row = teams::request_model_change(
++                    &self.db,
++                    &agent_id,
++                    &proposed_model,
++                    thread_id.as_deref(),
++                )?;
++                Ok(Reply::Json(serde_json::to_value(row).unwrap_or(Value::Null)))
++            }
++            EngineCommand::ToolCall { tool, args, caller } => {
++                let value = crate::mcp_tools::dispatch(&self.db, &tool, &args, &caller)?;
++                Ok(Reply::Json(value))
++            }
++            EngineCommand::Backup => {
++                let info = self.db.backup_now(ids::now_unix_ms())?;
++                Ok(Reply::Json(serde_json::to_value(info).unwrap_or(Value::Null)))
++            }
++        }
++    }
++}
++
++/// The settled `RunState` for a harness outcome (kept here for callers that map summaries).
++pub fn settled_run_state(outcome: RunOutcome) -> RunState {
++    state::settled_state(outcome)
++}
 diff --git a/crates/agentkit-engine/src/engine/context.rs b/crates/agentkit-engine/src/engine/context.rs
 new file mode 100644
 index 0000000..7d5c4fb
@@ -7268,10 +8089,10 @@ index 0000000..a77871d
 +pub const WAKE_INITIAL_STATE: WakeState = WakeState::Claimed;
 diff --git a/crates/agentkit-engine/src/engine/milestones.rs b/crates/agentkit-engine/src/engine/milestones.rs
 new file mode 100644
-index 0000000..b990b9a
+index 0000000..f48823e
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine/milestones.rs
-@@ -0,0 +1,661 @@
+@@ -0,0 +1,663 @@
 +//! Milestones, their checks and approvals, and the agent-facing `run_check`.
 +//!
 +//! `create_milestone` records a milestone and its ordered checks, and files a `pending` approval
@@ -7806,19 +8627,20 @@ index 0000000..b990b9a
 +    }
 +    let milestone_name = req.milestone.trim();
 +    let found = db.with_conn(|conn| {
-+        conn.query_row(
-+            "SELECT milestone_id, name, folder, state FROM agentkit_milestones WHERE name = ?1 COLLATE NOCASE",
-+            [milestone_name],
-+            |row| {
-+                Ok((
-+                    row.get::<_, String>(0)?,
-+                    row.get::<_, String>(1)?,
-+                    row.get::<_, String>(2)?,
-+                    row.get::<_, String>(3)?,
-+                ))
-+            },
-+        )
-+        .optional()
++        Ok(conn
++            .query_row(
++                "SELECT milestone_id, name, folder, state FROM agentkit_milestones WHERE name = ?1 COLLATE NOCASE",
++                [milestone_name],
++                |row| {
++                    Ok((
++                        row.get::<_, String>(0)?,
++                        row.get::<_, String>(1)?,
++                        row.get::<_, String>(2)?,
++                        row.get::<_, String>(3)?,
++                    ))
++                },
++            )
++            .optional()?)
 +    })?;
 +    let Some((milestone_id, stored_name, folder, state)) = found else {
 +        return Err(DbError::NotFound(format!("milestone {milestone_name}")));
@@ -7853,15 +8675,16 @@ index 0000000..b990b9a
 +    let args: Vec<String> = serde_json::from_str(&args_raw)
 +        .map_err(|err| DbError::Validation(format!("check args json: {err}")))?;
 +    let approval: Option<String> = db.with_conn(|conn| {
-+        conn.query_row(
-+            "SELECT state FROM agentkit_approved_checks WHERE folder = ?1 COLLATE NOCASE AND program = ?2 AND args_json = ?3",
-+            params![&folder, &program, &args_raw],
-+            |row| row.get(0),
-+        )
-+        .optional()
++        Ok(conn
++            .query_row(
++                "SELECT state FROM agentkit_approved_checks WHERE folder = ?1 COLLATE NOCASE AND program = ?2 AND args_json = ?3",
++                params![&folder, &program, &args_raw],
++                |row| row.get(0),
++            )
++            .optional()?)
 +    })?;
 +    match approval.as_deref() {
-+        Some(ApprovalState::APPROVED) => {}
++        Some(state) if state == ApprovalState::Approved.as_str() => {}
 +        Some(other) => {
 +            return Err(DbError::Forbidden(format!(
 +                "the check `{check_name}` is not approved in {folder} (it is {other}): it needs the person's approval first"
@@ -7935,7 +8758,7 @@ index 0000000..b990b9a
 +}
 diff --git a/crates/agentkit-engine/src/engine/notes.rs b/crates/agentkit-engine/src/engine/notes.rs
 new file mode 100644
-index 0000000..4439dd1
+index 0000000..dd02bfc
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine/notes.rs
 @@ -0,0 +1,232 @@
@@ -7945,7 +8768,7 @@ index 0000000..4439dd1
 +//! observed 4..=36 hex/hyphen prefix rule applies; at most 40 notes per scope; an ambiguous
 +//! prefix is an error, a missing one too.
 +
-+use rusqlite::{params, OptionalExtension};
++use rusqlite::params;
 +
 +use crate::db::{Db, DbError};
 +use crate::ids;
@@ -8851,10 +9674,10 @@ index 0000000..f6cb8f7
 +}
 diff --git a/crates/agentkit-engine/src/engine/snapshot.rs b/crates/agentkit-engine/src/engine/snapshot.rs
 new file mode 100644
-index 0000000..2ff517e
+index 0000000..e7c8fd9
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine/snapshot.rs
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,221 @@
 +//! `EngineSnapshot` — the cheap, read-only view the UI/MCP poll. Built from the DB plus a
 +//! handful of in-memory fields the actor owns.
 +
@@ -8961,18 +9784,16 @@ index 0000000..2ff517e
 +    })?;
 +    let holds = db.with_conn(|conn| {
 +        let mut stmt = conn.prepare(
-+            "SELECT workspace_id, agent_id, provider, reason, connection, detail, resume_url, at_unix_ms FROM agentkit_provider_holds ORDER BY at_unix_ms DESC",
++            "SELECT provider, connection, reason, until_unix_ms, detail, created_at_unix_ms FROM agentkit_provider_holds ORDER BY created_at_unix_ms DESC",
 +        )?;
 +        let rows = stmt.query_map([], |row| {
 +            Ok(json!({
-+                "workspaceId": row.get::<_, Option<String>>(0)?,
-+                "agentId": row.get::<_, String>(1)?,
-+                "provider": row.get::<_, String>(2)?,
-+                "reason": row.get::<_, String>(3)?,
-+                "connection": row.get::<_, String>(4)?,
-+                "detail": row.get::<_, String>(5)?,
-+                "resumeUrl": row.get::<_, String>(6)?,
-+                "atUnixMs": row.get::<_, i64>(7)?,
++                "provider": row.get::<_, String>(0)?,
++                "connection": row.get::<_, String>(1)?,
++                "reason": row.get::<_, String>(2)?,
++                "untilUnixMs": row.get::<_, i64>(3)?,
++                "detail": row.get::<_, String>(4)?,
++                "createdAtUnixMs": row.get::<_, i64>(5)?,
 +            }))
 +        })?;
 +        rows.collect::<Result<Vec<_>, _>>().map_err(DbError::from)
@@ -8981,7 +9802,7 @@ index 0000000..2ff517e
 +    let milestones = list_milestone_summaries(db)?;
 +    let browser_sites = db.with_conn(|conn| {
 +        let mut stmt = conn.prepare(
-+            "SELECT host FROM agentkit_browser_sites ORDER BY host",
++            "SELECT DISTINCT site FROM agentkit_browser_sites ORDER BY site",
 +        )?;
 +        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
 +        rows.collect::<Result<BTreeSet<_>, _>>()
@@ -8990,15 +9811,13 @@ index 0000000..2ff517e
 +    })?;
 +    let allowed_commands = db.with_conn(|conn| {
 +        let mut stmt = conn.prepare(
-+            "SELECT folder, program, args_json, decided_at_unix_ms FROM agentkit_allowed_commands ORDER BY decided_at_unix_ms DESC",
++            "SELECT folder, command, added_at_unix_ms FROM agentkit_allowed_commands ORDER BY added_at_unix_ms DESC",
 +        )?;
 +        let rows = stmt.query_map([], |row| {
-+            let args_json: String = row.get(2)?;
 +            Ok(json!({
 +                "folder": row.get::<_, String>(0)?,
-+                "program": row.get::<_, String>(1)?,
-+                "args": serde_json::from_str::<Value>(&args_json).unwrap_or(Value::Null),
-+                "decidedAtUnixMs": row.get::<_, i64>(3)?,
++                "command": row.get::<_, String>(1)?,
++                "addedAtUnixMs": row.get::<_, i64>(2)?,
 +            }))
 +        })?;
 +        rows.collect::<Result<Vec<_>, _>>().map_err(DbError::from)
@@ -9328,7 +10147,7 @@ index 0000000..a676d80
 +}
 diff --git a/crates/agentkit-engine/src/engine/tasks.rs b/crates/agentkit-engine/src/engine/tasks.rs
 new file mode 100644
-index 0000000..7fce072
+index 0000000..be5b75a
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine/tasks.rs
 @@ -0,0 +1,472 @@
@@ -9631,7 +10450,7 @@ index 0000000..7fce072
 +    }
 +    match task.status.as_str() {
 +        "blocked" => {
-+            if latest_unresolved_handoff(db, task_id)?.is_some() {
++            if query::latest_unresolved_handoff(db, task_id)?.is_some() {
 +                return Err(DbError::Conflict(
 +                    "the task is blocked: resolve its handoff first, or cancel it and create a new one".into(),
 +                ));
@@ -11428,12 +12247,1040 @@ index 0000000..ed536c7
 +};
 +pub use model::{BackupInfo, ThreadItemRow, ThreadItemsDelta};
 +pub use paths::{DataPaths, EngineLock, LockInfo};
+diff --git a/crates/agentkit-engine/src/mcp.rs b/crates/agentkit-engine/src/mcp.rs
+new file mode 100644
+index 0000000..f4c2bc4
+--- /dev/null
++++ b/crates/agentkit-engine/src/mcp.rs
+@@ -0,0 +1,260 @@
++//! Loopback MCP server: HTTP/1.1 + JSON-RPC 2.0 on `127.0.0.1:0`.
++//!
++//! Every request must carry `Authorization: Bearer <token>` (the engine token from
++//! `Engine::mcp_token`). Methods: `initialize`, `notifications/initialized`, `ping`,
++//! `tools/list`, `tools/call`. Each `tools/call` is routed to the actor as an
++//! [`EngineCommand::ToolCall`] and answered with the MCP envelope
++//! `{ content: [{ type: "text", text }], isError }`.
++
++use std::io::{BufRead, BufReader, Read, Write};
++use std::net::{SocketAddr, TcpListener, TcpStream};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::mpsc::{self, Sender};
++use std::sync::Arc;
++use std::thread::{self, JoinHandle};
++use std::time::Duration;
++
++use serde_json::{json, Value};
++
++use crate::engine::context::Caller;
++use crate::engine::{ActorMsg, EngineCommand, EngineError, Reply};
++
++/// Request body ceiling (bytes).
++pub const MAX_BODY_BYTES: usize = 1024 * 1024;
++/// Read/write timeout on a client connection.
++pub const CONN_TIMEOUT: Duration = Duration::from_secs(30);
++/// The MCP revision the server announces.
++pub const PROTOCOL_VERSION: &str = "2025-06-18";
++
++/// The running loopback MCP listener.
++pub struct McpServer {
++    addr: SocketAddr,
++    stop: Arc<AtomicBool>,
++    join: Option<JoinHandle<()>>,
++}
++
++impl McpServer {
++    /// Bind `127.0.0.1:0`, spawn the accept thread and return the server.
++    pub fn start(token: String, tx: Sender<ActorMsg>) -> Result<McpServer, EngineError> {
++        let listener = TcpListener::bind(("127.0.0.1", 0))?;
++        let addr = listener.local_addr()?;
++        let stop = Arc::new(AtomicBool::new(false));
++        let stop_thread = stop.clone();
++        let join = thread::Builder::new()
++            .name("agentkit-mcp".into())
++            .spawn(move || {
++                for stream in listener.incoming() {
++                    if stop_thread.load(Ordering::SeqCst) {
++                        break;
++                    }
++                    let Ok(stream) = stream else { continue };
++                    let token = token.clone();
++                    let tx = tx.clone();
++                    let _ = thread::Builder::new()
++                        .name("agentkit-mcp-conn".into())
++                        .spawn(move || {
++                            let _ = handle_conn(stream, &token, &tx);
++                        });
++                }
++            })?;
++        Ok(McpServer { addr, stop, join: Some(join) })
++    }
++
++    pub fn port(&self) -> u16 {
++        self.addr.port()
++    }
++
++    pub fn addr(&self) -> SocketAddr {
++        self.addr
++    }
++
++    pub fn url(&self) -> String {
++        format!("http://{}/mcp", self.addr)
++    }
++
++    pub fn shutdown(&mut self) {
++        self.stop.store(true, Ordering::SeqCst);
++        let _ = TcpStream::connect(self.addr);
++        if let Some(join) = self.join.take() {
++            let _ = join.join();
++        }
++    }
++}
++
++impl Drop for McpServer {
++    fn drop(&mut self) {
++        self.shutdown();
++    }
++}
++
++fn handle_conn(mut stream: TcpStream, token: &str, tx: &Sender<ActorMsg>) -> std::io::Result<()> {
++    let _ = stream.set_read_timeout(Some(CONN_TIMEOUT));
++    let _ = stream.set_write_timeout(Some(CONN_TIMEOUT));
++    let mut reader = BufReader::new(stream.try_clone()?);
++    let mut request_line = String::new();
++    if reader.read_line(&mut request_line)? == 0 {
++        return Ok(());
++    }
++    let mut words = request_line.split_whitespace();
++    let method = words.next().unwrap_or("").to_ascii_uppercase();
++    let target = words.next().unwrap_or("").to_string();
++    let mut headers: Vec<(String, String)> = Vec::new();
++    loop {
++        let mut line = String::new();
++        if reader.read_line(&mut line)? == 0 {
++            break;
++        }
++        let line = line.trim_end_matches(['\r', '\n']);
++        if line.is_empty() {
++            break;
++        }
++        if let Some((name, value)) = line.split_once(':') {
++            headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
++        }
++    }
++    let header = |name: &str| -> Option<&str> {
++        headers.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str())
++    };
++    let length = header("content-length")
++        .and_then(|value| value.trim().parse::<usize>().ok())
++        .unwrap_or(0);
++    if length > MAX_BODY_BYTES {
++        write_response(&mut stream, 413, "Payload Too Large", "application/json", b"")?;
++        return Ok(());
++    }
++    let mut body = vec![0u8; length];
++    if length > 0 {
++        reader.read_exact(&mut body)?;
++    }
++
++    let path = target.split('?').next().unwrap_or("");
++    if method != "POST" || (path != "/mcp" && path != "/") {
++        write_response(&mut stream, 404, "Not Found", "application/json", b"")?;
++        return Ok(());
++    }
++    let authorized = header("authorization")
++        .and_then(|value| value.strip_prefix("Bearer "))
++        .is_some_and(|presented| constant_time_eq(presented.as_bytes(), token.as_bytes()));
++    if !authorized {
++        write_response(
++            &mut stream,
++            401,
++            "Unauthorized",
++            "application/json",
++            br#"{"error":"unauthorized"}"#,
++        )?;
++        return Ok(());
++    }
++
++    let request: Value = match serde_json::from_slice(&body) {
++        Ok(value) => value,
++        Err(_) => {
++            let reply = error_response(Value::Null, -32700, "Parse error");
++            write_json(&mut stream, 200, "OK", &reply)?;
++            return Ok(());
++        }
++    };
++    let Some(object) = request.as_object() else {
++        let reply = error_response(Value::Null, -32600, "Invalid Request");
++        write_json(&mut stream, 200, "OK", &reply)?;
++        return Ok(());
++    };
++    let id = object.get("id").cloned();
++    let rpc_method = object.get("method").and_then(Value::as_str).unwrap_or("");
++    let params = object.get("params").cloned().unwrap_or(Value::Null);
++
++    if id.is_none() || rpc_method.starts_with("notifications/") {
++        write_response(&mut stream, 202, "Accepted", "application/json", b"")?;
++        return Ok(());
++    }
++    let id = id.unwrap_or(Value::Null);
++
++    let reply = match rpc_method {
++        "initialize" => Ok(json!({
++            "protocolVersion": PROTOCOL_VERSION,
++            "capabilities": { "tools": { "listChanged": false } },
++            "serverInfo": { "name": "agentkit-engine", "version": env!("CARGO_PKG_VERSION") },
++        })),
++        "ping" => Ok(json!({})),
++        "tools/list" => Ok(json!({ "tools": crate::mcp_tools::list() })),
++        "tools/call" => call_tool(tx, &params),
++        other => Err((-32601, format!("Method not found: {other}"))),
++    };
++    let response = match reply {
++        Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
++        Err((code, message)) => error_response(id, code, &message),
++    };
++    write_json(&mut stream, 200, "OK", &response)?;
++    Ok(())
++}
++
++fn call_tool(tx: &Sender<ActorMsg>, params: &Value) -> Result<Value, (i64, String)> {
++    let Some(name) = params.get("name").and_then(Value::as_str) else {
++        return Err((-32602, "tools/call needs params.name".into()));
++    };
++    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
++    let (reply_tx, reply_rx) = mpsc::channel();
++    tx.send(ActorMsg::Command(
++        EngineCommand::ToolCall {
++            tool: name.to_string(),
++            args: arguments,
++            caller: Caller::engine_token(),
++        },
++        reply_tx,
++    ))
++    .map_err(|_| (-32603, "the engine has stopped".to_string()))?;
++    let reply = reply_rx
++        .recv_timeout(CONN_TIMEOUT)
++        .map_err(|_| (-32603, "the engine did not answer in time".to_string()))?;
++    match reply {
++        Ok(Reply::Json(value)) => Ok(value),
++        Ok(_) => Err((-32603, "unexpected reply".into())),
++        Err(EngineError::Db(crate::db::DbError::Validation(message)))
++        | Err(EngineError::Db(crate::db::DbError::Forbidden(message)))
++        | Err(EngineError::Db(crate::db::DbError::Conflict(message)))
++        | Err(EngineError::Db(crate::db::DbError::NotFound(message))) => Ok(tool_error(&message)),
++        Err(EngineError::Db(other)) => Ok(tool_error(&other.to_string())),
++        Err(other) => Ok(tool_error(&other.to_string())),
++    }
++}
++
++fn tool_error(message: &str) -> Value {
++    json!({ "content": [{ "type": "text", "text": message }], "isError": true })
++}
++
++fn error_response(id: Value, code: i64, message: &str) -> Value {
++    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
++}
++
++fn write_json(stream: &mut TcpStream, status: u16, reason: &str, value: &Value) -> std::io::Result<()> {
++    let body = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
++    write_response(stream, status, reason, "application/json", &body)
++}
++
++fn write_response(
++    stream: &mut TcpStream,
++    status: u16,
++    reason: &str,
++    content_type: &str,
++    body: &[u8],
++) -> std::io::Result<()> {
++    let head = format!(
++        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
++        body.len()
++    );
++    stream.write_all(head.as_bytes())?;
++    stream.write_all(body)?;
++    stream.flush()
++}
++
++/// Compare two byte strings without an early exit.
++fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
++    if a.len() != b.len() {
++        return false;
++    }
++    let mut diff = 0u8;
++    for (x, y) in a.iter().zip(b.iter()) {
++        diff |= x ^ y;
++    }
++    diff == 0
++}
+diff --git a/crates/agentkit-engine/src/mcp_tools.rs b/crates/agentkit-engine/src/mcp_tools.rs
+new file mode 100644
+index 0000000..567a2ed
+--- /dev/null
++++ b/crates/agentkit-engine/src/mcp_tools.rs
+@@ -0,0 +1,756 @@
++//! The engine's `mcp__agentkit__*` tools: their JSON schemas and the dispatcher the actor runs.
++//!
++//! Every tool answers with the MCP envelope `{ content: [{ type: "text", text }], isError }`.
++//! Business refusals (wrong owner, blocked task, unapproved check, ...) come back as `DbError`
++//! from the engine modules and are turned into `isError: true` by the MCP server.
++
++use serde::Serialize;
++use serde_json::{json, Value};
++
++use crate::browser_bridge::{BrowserBridge, BrowserContext, NullBrowserBridge, BROWSER_UNAVAILABLE};
++use crate::db::{Db, DbError};
++use crate::engine::context::{self, Caller};
++use crate::engine::{locks, messages, milestones, notes, tasks, teams};
++use crate::model::{AgentAccess, AgentRole, NoteScope, NoteSource};
++
++/// The prefix every engine tool carries on the wire.
++pub const TOOL_PREFIX: &str = "mcp__agentkit__";
++
++/// Every tool the engine serves, with its description and JSON schema.
++pub fn list() -> Vec<Value> {
++    vec![
++        tool("list_agents", "List the team's agents and their current settings.", json!({ "type": "object", "properties": {} })),
++        tool(
++            "set_agent_effort",
++            "Set an agent's reasoning effort.",
++            json!({
++                "type": "object",
++                "properties": { "agent_id": { "type": "string" }, "effort": { "type": "string" } },
++                "required": ["agent_id", "effort"]
++            }),
++        ),
++        tool(
++            "request_model_change",
++            "Ask the person to change an agent's model (never a silent switch).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "agent_id": { "type": "string" },
++                    "proposed_model": { "type": "string" },
++                    "thread_id": { "type": "string" }
++                },
++                "required": ["agent_id", "proposed_model"]
++            }),
++        ),
++        tool(
++            "spawn_worker",
++            "Create a worker agent on the team (orchestrator only).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "name": { "type": "string" },
++                    "harness": { "type": "string" },
++                    "cwd": { "type": "string" },
++                    "purpose": { "type": "string" },
++                    "instructions": { "type": "string" },
++                    "model": { "type": "string" },
++                    "effort": { "type": "string" },
++                    "access": { "type": "string", "enum": ["read", "edit", "full"] }
++                },
++                "required": ["name"]
++            }),
++        ),
++        tool(
++            "send_message",
++            "Send a peer message to another agent (idempotency key supported, hop limit 100).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "recipient_agent_id": { "type": "string" },
++                    "body": { "type": "string" },
++                    "idempotency_key": { "type": "string" }
++                },
++                "required": ["recipient_agent_id", "body"]
++            }),
++        ),
++        tool(
++            "remember",
++            "Remember a note in a scope (agent, folder or user).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "text": { "type": "string" },
++                    "scope": { "type": "string", "enum": ["agent", "folder", "user"] },
++                    "owner_id": { "type": "string" }
++                },
++                "required": ["text"]
++            }),
++        ),
++        tool(
++            "update_note",
++            "Rewrite the text of an existing note by its id prefix.",
++            json!({
++                "type": "object",
++                "properties": { "id": { "type": "string" }, "text": { "type": "string" } },
++                "required": ["id", "text"]
++            }),
++        ),
++        tool(
++            "forget",
++            "Delete a note by its id prefix.",
++            json!({
++                "type": "object",
++                "properties": { "id": { "type": "string" } },
++                "required": ["id"]
++            }),
++        ),
++        tool(
++            "show",
++            "Show the notes of a scope.",
++            json!({
++                "type": "object",
++                "properties": {
++                    "scope": { "type": "string", "enum": ["agent", "folder", "user"] },
++                    "owner_id": { "type": "string" }
++                }
++            }),
++        ),
++        tool(
++            "claim_file",
++            "Claim a file (or a line range) before editing it.",
++            json!({
++                "type": "object",
++                "properties": {
++                    "path": { "type": "string" },
++                    "start_line": { "type": "integer" },
++                    "end_line": { "type": "integer" },
++                    "note": { "type": "string" }
++                },
++                "required": ["path"]
++            }),
++        ),
++        tool(
++            "release_file",
++            "Release your file lock (by lock id or path).",
++            json!({
++                "type": "object",
++                "properties": { "lock_id": { "type": "string" }, "path": { "type": "string" } }
++            }),
++        ),
++        tool(
++            "list_locks",
++            "List the team's file locks.",
++            json!({ "type": "object", "properties": { "path": { "type": "string" } } }),
++        ),
++        tool(
++            "create_task",
++            "Create a team task (orchestrator only).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "title": { "type": "string" },
++                    "description": { "type": "string" },
++                    "assigned_agent_id": { "type": "string" },
++                    "milestone": { "type": "string" },
++                    "kind": { "type": "string" },
++                    "parent_task_id": { "type": "string" },
++                    "serves": { "type": "array", "items": { "type": "string" } },
++                    "folder": { "type": "string" },
++                    "target_file": { "type": "string" },
++                    "start_line": { "type": "integer" },
++                    "end_line": { "type": "integer" }
++                },
++                "required": ["title"]
++            }),
++        ),
++        tool(
++            "claim_task",
++            "Claim a todo task for yourself.",
++            json!({
++                "type": "object",
++                "properties": { "task_id": { "type": "string" } },
++                "required": ["task_id"]
++            }),
++        ),
++        tool(
++            "update_task",
++            "Update a task's title, description, assignee, scope or summary.",
++            json!({
++                "type": "object",
++                "properties": {
++                    "task_id": { "type": "string" },
++                    "title": { "type": "string" },
++                    "description": { "type": "string" },
++                    "reassign_to": { "type": "string" },
++                    "serves": { "type": "array", "items": { "type": "string" } },
++                    "target_file": { "type": "string" },
++                    "start_line": { "type": "integer" },
++                    "end_line": { "type": "integer" },
++                    "summary": { "type": "string" }
++                },
++                "required": ["task_id"]
++            }),
++        ),
++        tool(
++            "finish_task",
++            "Finish your task with an outcome and a handoff.",
++            json!({
++                "type": "object",
++                "properties": {
++                    "task_id": { "type": "string" },
++                    "outcome": { "type": "string", "enum": ["success", "partial", "failure"] },
++                    "done": { "type": "string" },
++                    "left": { "type": "string" },
++                    "issues": {},
++                    "observed": {}
++                },
++                "required": ["task_id", "outcome", "done", "left"]
++            }),
++        ),
++        tool(
++            "cancel_task",
++            "Cancel a task (orchestrator only).",
++            json!({
++                "type": "object",
++                "properties": { "task_id": { "type": "string" } },
++                "required": ["task_id"]
++            }),
++        ),
++        tool(
++            "resolve_handoff",
++            "Resolve a blocking handoff: dismiss it or retry the task (orchestrator only).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "handoff_id": { "type": "string" },
++                    "task_id": { "type": "string" },
++                    "action": { "type": "string", "enum": ["dismiss", "retry"] },
++                    "reason": { "type": "string" }
++                },
++                "required": ["action", "reason"]
++            }),
++        ),
++        tool(
++            "list_tasks",
++            "List the team's tasks.",
++            json!({
++                "type": "object",
++                "properties": {
++                    "filter": { "type": "string", "enum": ["not_done", "waiting_or_stuck", "all"] },
++                    "milestone": { "type": "string" },
++                    "folder": { "type": "string" }
++                }
++            }),
++        ),
++        tool(
++            "create_milestone",
++            "Create a milestone with its checks (checks wait for the person's approval).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "name": { "type": "string" },
++                    "folder": { "type": "string" },
++                    "checks": {
++                        "type": "array",
++                        "items": {
++                            "type": "object",
++                            "properties": {
++                                "name": { "type": "string" },
++                                "program": { "type": "string" },
++                                "args": { "type": "array", "items": { "type": "string" } }
++                            },
++                            "required": ["name", "program"]
++                        }
++                    }
++                },
++                "required": ["name", "folder", "checks"]
++            }),
++        ),
++        tool(
++            "list_milestones",
++            "List milestones with their state, rounds, checks and approvals.",
++            json!({ "type": "object", "properties": { "folder": { "type": "string" } } }),
++        ),
++        tool(
++            "run_check",
++            "Run an approved check of a milestone (never while a round or worker is active).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "milestone": { "type": "string" },
++                    "check": { "type": "string" },
++                    "task_id": { "type": "string" },
++                    "timeout_ms": { "type": "integer" }
++                },
++                "required": ["milestone", "check"]
++            }),
++        ),
++        tool("browser_tabs", "List the open browser tabs.", json!({ "type": "object", "properties": {} })),
++        tool(
++            "browser_open",
++            "Open a URL in the browser.",
++            json!({ "type": "object", "properties": { "url": { "type": "string" } }, "required": ["url"] }),
++        ),
++        tool(
++            "browser_read",
++            "Read a browser tab (elements or text).",
++            json!({
++                "type": "object",
++                "properties": {
++                    "tab": { "type": "string" },
++                    "what": { "type": "string", "enum": ["elements", "text"] },
++                    "find": { "type": "string" }
++                },
++                "required": ["tab"]
++            }),
++        ),
++        tool(
++            "browser_click",
++            "Click an element in a browser tab.",
++            json!({
++                "type": "object",
++                "properties": { "tab": { "type": "string" }, "ref": { "type": "string" } },
++                "required": ["tab", "ref"]
++            }),
++        ),
++        tool(
++            "browser_type",
++            "Type into a field in a browser tab.",
++            json!({
++                "type": "object",
++                "properties": {
++                    "tab": { "type": "string" },
++                    "ref": { "type": "string" },
++                    "text": { "type": "string" },
++                    "submit": { "type": "boolean" }
++                },
++                "required": ["tab", "ref", "text"]
++            }),
++        ),
++        tool(
++            "browser_key",
++            "Press a key in a browser tab.",
++            json!({
++                "type": "object",
++                "properties": { "tab": { "type": "string" }, "key": { "type": "string" } },
++                "required": ["tab", "key"]
++            }),
++        ),
++        tool(
++            "browser_screenshot",
++            "Screenshot a browser tab.",
++            json!({
++                "type": "object",
++                "properties": { "tab": { "type": "string" } },
++                "required": ["tab"]
++            }),
++        ),
++        tool(
++            "browser_close",
++            "Close a browser tab.",
++            json!({
++                "type": "object",
++                "properties": { "tab": { "type": "string" } },
++                "required": ["tab"]
++            }),
++        ),
++    ]
++}
++
++fn tool(name: &str, description: &str, input_schema: Value) -> Value {
++    json!({
++        "name": format!("{TOOL_PREFIX}{name}"),
++        "description": description,
++        "inputSchema": input_schema,
++    })
++}
++
++/// Run one tool against the database as `caller`. Returns the MCP tool envelope.
++pub fn dispatch(db: &Db, tool: &str, args: &Value, caller: &Caller) -> Result<Value, DbError> {
++    let name = tool.strip_prefix(TOOL_PREFIX).unwrap_or(tool);
++    let args = if args.is_null() { &json!({}) } else { args };
++    match name {
++        "list_agents" => {
++            let agents = teams::list_agents(db)?;
++            Ok(text_value(&agents))
++        }
++        "set_agent_effort" => {
++            let agent_id = req_str(args, "agent_id")?;
++            let effort = req_str(args, "effort")?;
++            let row = teams::set_agent_effort(db, &agent_id, &effort)?;
++            Ok(text_value(&row))
++        }
++        "request_model_change" => {
++            let agent_id = req_str(args, "agent_id")?;
++            let proposed = req_str(args, "proposed_model")?;
++            let row = teams::request_model_change(db, &agent_id, &proposed, opt_str(args, "thread_id").as_deref())?;
++            Ok(text_value(&row))
++        }
++        "spawn_worker" => {
++            let agent = context::require_agent(db, caller, args)?;
++            if !context::is_orchestrator(&agent) {
++                return Err(DbError::Forbidden(
++                    "only the Lead Orchestrator (Boss) can spawn workers".into(),
++                ));
++            }
++            let access = match opt_str(args, "access").as_deref() {
++                Some(value) => Some(AgentAccess::parse(value)?),
++                None => None,
++            };
++            let new = teams::NewAgent {
++                name: req_str(args, "name")?,
++                role: Some(AgentRole::Worker),
++                harness: opt_str(args, "harness"),
++                cwd: opt_str(args, "cwd").unwrap_or_default(),
++                purpose: opt_str(args, "purpose").unwrap_or_default(),
++                instructions: opt_str(args, "instructions").unwrap_or_default(),
++                color: 0,
++                model: opt_str(args, "model"),
++                effort: opt_str(args, "effort"),
++                access,
++            };
++            let row = teams::create_agent(db, &new)?;
++            Ok(text_value(&row))
++        }
++        "send_message" => {
++            let sender = context::require_agent(db, caller, args)?;
++            let recipient = req_str(args, "recipient_agent_id")?;
++            let body = req_str(args, "body")?;
++            let key = opt_str(args, "idempotency_key");
++            let result = messages::send_message(
++                db,
++                &sender.id,
++                caller.thread_id.as_deref(),
++                &recipient,
++                &body,
++                key.as_deref(),
++            )?;
++            Ok(text_value(&result))
++        }
++        "remember" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let scope = note_scope(args)?;
++            let owner = note_owner(args, scope, &agent.id, caller.thread_id.as_deref())?;
++            let text = req_str(args, "text")?;
++            let row = notes::remember(db, scope, &owner, &text, NoteSource::Agent, Some(&agent.id))?;
++            Ok(text_value(&row))
++        }
++        "update_note" => {
++            let id = req_str(args, "id")?;
++            let text = req_str(args, "text")?;
++            let row = notes::update_note(db, &id, &text)?;
++            Ok(text_value(&row))
++        }
++        "forget" => {
++            let id = req_str(args, "id")?;
++            let row = notes::forget(db, &id)?;
++            Ok(text_value(&row))
++        }
++        "show" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let scope = note_scope(args)?;
++            let owner = note_owner(args, scope, &agent.id, caller.thread_id.as_deref())?;
++            let rows = notes::show(db, scope, &owner)?;
++            Ok(text_value(&rows))
++        }
++        "claim_file" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let path = req_str(args, "path")?;
++            let start_line = i64_arg(args, "start_line");
++            let end_line = i64_arg(args, "end_line");
++            let note = opt_str(args, "note").unwrap_or_default();
++            let row = locks::claim_file(
++                db,
++                &agent.id,
++                caller.thread_id.as_deref().unwrap_or(""),
++                caller.run_id.as_deref(),
++                &path,
++                start_line,
++                end_line,
++                &note,
++            )?;
++            Ok(text_value(&row))
++        }
++        "release_file" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let lock_id = opt_str(args, "lock_id");
++            let path = opt_str(args, "path");
++            let rows = locks::release_file(
++                db,
++                &agent.id,
++                context::is_orchestrator(&agent),
++                lock_id.as_deref(),
++                path.as_deref(),
++            )?;
++            Ok(text_value(&rows))
++        }
++        "list_locks" => {
++            let path = opt_str(args, "path");
++            let rows = locks::list_locks(db, path.as_deref())?;
++            Ok(text_value(&rows))
++        }
++        "create_task" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let new = tasks::NewTask {
++                title: req_str(args, "title")?,
++                description: opt_str(args, "description").unwrap_or_default(),
++                milestone: opt_str(args, "milestone"),
++                kind: opt_str(args, "kind"),
++                parent_task_id: opt_str(args, "parent_task_id"),
++                serves: str_list(args, "serves"),
++                folder: opt_str(args, "folder"),
++                assigned_agent_id: opt_str(args, "assigned_agent_id"),
++                target_file: opt_str(args, "target_file"),
++                start_line: i64_arg(args, "start_line"),
++                end_line: i64_arg(args, "end_line"),
++            };
++            let row = tasks::create_task(db, &agent.id, context::is_orchestrator(&agent), &new)?;
++            Ok(text_value(&row))
++        }
++        "claim_task" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let task_id = req_str(args, "task_id")?;
++            let row = tasks::claim_task(db, &task_id, &agent.id)?;
++            Ok(text_value(&row))
++        }
++        "update_task" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let task_id = req_str(args, "task_id")?;
++            let title = opt_str(args, "title");
++            let description = opt_str(args, "description");
++            let reassign = opt_str(args, "reassign_to");
++            let serves = str_list(args, "serves");
++            let target_file = opt_str(args, "target_file");
++            let start_line = i64_arg(args, "start_line");
++            let end_line = i64_arg(args, "end_line");
++            let summary = opt_str(args, "summary");
++            let row = tasks::update_task(
++                db,
++                &task_id,
++                &agent.id,
++                context::is_orchestrator(&agent),
++                title.as_deref(),
++                description.as_deref(),
++                reassign.as_deref(),
++                serves.as_deref(),
++                target_file.as_deref(),
++                start_line,
++                end_line,
++                summary.as_deref(),
++            )?;
++            Ok(text_value(&row))
++        }
++        "finish_task" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let task_id = req_str(args, "task_id")?;
++            let outcome = req_str(args, "outcome")?;
++            let done = req_str(args, "done")?;
++            let left = req_str(args, "left")?;
++            let issues = args.get("issues").cloned().unwrap_or_else(|| json!([]));
++            let observed = args.get("observed").cloned();
++            let (task, handoff) = tasks::finish_task(
++                db,
++                &task_id,
++                &agent.id,
++                caller.run_id.as_deref(),
++                &outcome,
++                &done,
++                &left,
++                &issues,
++                observed.as_ref(),
++            )?;
++            Ok(text_value(&json!({ "task": task, "handoff": handoff })))
++        }
++        "cancel_task" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let task_id = req_str(args, "task_id")?;
++            let row = tasks::cancel_task(db, &task_id, &agent.id, context::is_orchestrator(&agent))?;
++            Ok(text_value(&row))
++        }
++        "resolve_handoff" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let handoff_id = opt_str(args, "handoff_id");
++            let task_id = opt_str(args, "task_id");
++            let action = req_str(args, "action")?;
++            let reason = req_str(args, "reason")?;
++            let (task, handoff) = tasks::resolve_handoff(
++                db,
++                handoff_id.as_deref(),
++                task_id.as_deref(),
++                &agent.id,
++                context::is_orchestrator(&agent),
++                &action,
++                &reason,
++            )?;
++            Ok(text_value(&json!({ "task": task, "handoff": handoff })))
++        }
++        "list_tasks" => {
++            let filter = opt_str(args, "filter");
++            let milestone = opt_str(args, "milestone");
++            let folder = opt_str(args, "folder");
++            let rows = tasks::list_tasks(db, filter.as_deref(), milestone.as_deref(), folder.as_deref())?;
++            Ok(text_value(&rows))
++        }
++        "create_milestone" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let name = req_str(args, "name")?;
++            let folder = req_str(args, "folder")?;
++            let checks: Vec<milestones::CheckSpec> = args
++                .get("checks")
++                .cloned()
++                .map(serde_json::from_value)
++                .transpose()
++                .map_err(|err| DbError::Validation(format!("checks: {err}")))?
++                .unwrap_or_default();
++            let view = milestones::create_milestone(
++                db,
++                &agent.id,
++                &name,
++                &folder,
++                caller.thread_id.as_deref(),
++                &checks,
++            )?;
++            Ok(text_value(&view))
++        }
++        "list_milestones" => {
++            let folder = opt_str(args, "folder");
++            let rows = milestones::list_milestones(db, folder.as_deref())?;
++            Ok(text_value(&rows))
++        }
++        "run_check" => {
++            let agent = context::require_agent(db, caller, args)?;
++            let milestone = req_str(args, "milestone")?;
++            let check = req_str(args, "check")?;
++            let task_id = opt_str(args, "task_id");
++            let timeout_ms = i64_arg(args, "timeout_ms").map(|v| v.max(0) as u64);
++            let req = milestones::RunCheckRequest {
++                milestone: &milestone,
++                check: &check,
++                agent_id: &agent.id,
++                thread_id: caller.thread_id.as_deref().unwrap_or(""),
++                run_id: caller.run_id.as_deref(),
++                task_id: task_id.as_deref(),
++                timeout_ms,
++            };
++            let view = milestones::run_check(db, &req)?;
++            Ok(text_value(&view))
++        }
++        "browser_tabs" | "browser_open" | "browser_read" | "browser_click" | "browser_type"
++        | "browser_key" | "browser_screenshot" | "browser_close" => browser_tool(db, name, args, caller),
++        other => Err(DbError::Validation(format!("unknown tool: {other}"))),
++    }
++}
++
++fn browser_tool(db: &Db, name: &str, args: &Value, caller: &Caller) -> Result<Value, DbError> {
++    let agent = context::require_agent(db, caller, args)?;
++    let bridge = NullBrowserBridge;
++    let ctx = BrowserContext {
++        thread_id: caller.thread_id.as_deref().unwrap_or(""),
++        agent_id: &agent.id,
++        run_id: caller.run_id.as_deref(),
++        access: &agent.access,
++        workspace_root: None,
++    };
++    let result = match name {
++        "browser_tabs" => bridge.tabs(&ctx).map(|tabs| text_value(&tabs)),
++        "browser_open" => {
++            let url = req_str(args, "url")?;
++            bridge.open(&ctx, &url).map(|tab| text_value(&tab))
++        }
++        "browser_read" => {
++            let tab = req_str(args, "tab")?;
++            let what = opt_str(args, "what").unwrap_or_else(|| "elements".into());
++            let find = opt_str(args, "find");
++            bridge.read(&ctx, &tab, &what, find.as_deref()).map(|text| text_string(&text))
++        }
++        "browser_click" => {
++            let tab = req_str(args, "tab")?;
++            let reference = req_str(args, "ref")?;
++            bridge.click(&ctx, &tab, &reference).map(|text| text_string(&text))
++        }
++        "browser_type" => {
++            let tab = req_str(args, "tab")?;
++            let reference = req_str(args, "ref")?;
++            let text = req_str(args, "text")?;
++            let submit = args.get("submit").and_then(Value::as_bool).unwrap_or(false);
++            bridge.type_text(&ctx, &tab, &reference, &text, submit).map(|text| text_string(&text))
++        }
++        "browser_key" => {
++            let tab = req_str(args, "tab")?;
++            let key = req_str(args, "key")?;
++            bridge.key(&ctx, &tab, &key).map(|text| text_string(&text))
++        }
++        "browser_screenshot" => {
++            let tab = req_str(args, "tab")?;
++            bridge.screenshot(&ctx, &tab).map(|att| text_value(&att))
++        }
++        "browser_close" => {
++            let tab = req_str(args, "tab")?;
++            bridge.close(&ctx, &tab).map(|text| text_string(&text))
++        }
++        _ => Err(BROWSER_UNAVAILABLE.to_string()),
++    };
++    match result {
++        Ok(value) => Ok(value),
++        Err(message) => Ok(text_error(&message)),
++    }
++}
++
++fn note_scope(args: &Value) -> Result<NoteScope, DbError> {
++    match opt_str(args, "scope").as_deref() {
++        None | Some("agent") => Ok(NoteScope::Agent),
++        Some("folder") => Ok(NoteScope::Folder),
++        Some("user") => Ok(NoteScope::User),
++        Some(other) => Err(DbError::Validation(format!("scope must be agent, folder or user (got {other})"))),
++    }
++}
++
++fn note_owner(
++    args: &Value,
++    scope: NoteScope,
++    agent_id: &str,
++    thread_id: Option<&str>,
++) -> Result<String, DbError> {
++    if let Some(owner) = opt_str(args, "owner_id") {
++        return Ok(owner);
++    }
++    match scope {
++        NoteScope::Agent => Ok(agent_id.to_string()),
++        NoteScope::Folder => Err(DbError::Validation("owner_id (the folder) is required for a folder note".into())),
++        NoteScope::User => Ok(thread_id.map(str::to_owned).unwrap_or_else(|| "user".into())),
++    }
++}
++
++fn req_str(args: &Value, key: &str) -> Result<String, DbError> {
++    opt_str(args, key).ok_or_else(|| DbError::Validation(format!("{key} is required")))
++}
++
++fn opt_str(args: &Value, key: &str) -> Option<String> {
++    args.get(key).and_then(Value::as_str).map(str::to_owned)
++}
++
++fn i64_arg(args: &Value, key: &str) -> Option<i64> {
++    args.get(key).and_then(Value::as_i64)
++}
++
++fn str_list(args: &Value, key: &str) -> Option<Vec<String>> {
++    args.get(key).and_then(Value::as_array).map(|items| {
++        items.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()
++    })
++}
++
++/// The MCP success envelope for any serialisable value (pretty JSON text).
++pub fn text_value<T: Serialize>(value: &T) -> Value {
++    let text = serde_json::to_string_pretty(value).unwrap_or_else(|_| "null".into());
++    text_string(&text)
++}
++
++/// The MCP success envelope for a plain string.
++pub fn text_string(text: &str) -> Value {
++    json!({ "content": [{ "type": "text", "text": text }], "isError": false })
++}
++
++/// The MCP failure envelope.
++pub fn text_error(message: &str) -> Value {
++    json!({ "content": [{ "type": "text", "text": message }], "isError": true })
++}
 diff --git a/crates/agentkit-engine/src/model.rs b/crates/agentkit-engine/src/model.rs
 new file mode 100644
-index 0000000..094e1bd
+index 0000000..b0f8b43
 --- /dev/null
 +++ b/crates/agentkit-engine/src/model.rs
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,399 @@
 +//! Domain enums mirroring the schema's CHECK constraints, plus the DB-layer DTOs.
 +//!
 +//! Database column names are snake_case and values are the literal strings the CHECK constraints
@@ -11486,6 +13333,16 @@ index 0000000..094e1bd
 +            }
 +        }
 +    };
++}
++
++/// One harness probe entry in [`crate::engine::EngineSnapshot`].
++#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct HarnessProbe {
++    pub harness: String,
++    pub label: String,
++    pub available: bool,
++    pub detail: String,
 +}
 +
 +string_enum!(

@@ -168,3 +168,36 @@ Codebuff prompt rewrite, retry/failover) is declared as `pub(crate) mod freebuff
 worker thread so the spawn-error branch can still bump `ctx.stats.errors`. The module builds
 into `opencode-desktop` but is not started anywhere yet (`WireConfig::from_env` /
 `FreebuffWire::start` are unused — wiring into the sidecar comes next).
+
+## Revanced: `agentkit-engine` compiles and smokes (2026-12-29)
+
+The crate `crates/agentkit-engine/` (P0 DB layer + P1/P2 modules) was missing three modules
+declared in `lib.rs` and did not compile. Added:
+
+- `src/engine.rs` — the actor: `Engine::start(db, EngineConfig)` records the boot row
+  (`agentkit_engine_boots`), runs `runs::recover_stale_runs`, starts the MCP server and the
+  actor thread; `EngineCommand`s (snapshot, changes_since, create workspace/agent/chat, teams,
+  enqueue prompt, stop thread/all, set effort, request model change, `ToolCall`, backup) are sent
+  over mpsc with a oneshot reply; harness threads post `ActorMsg::Event(EngineEvent)`; every
+  transition goes through `state::step` and the actor applies its `Effect`s (`mark_running`,
+  `append_run_event`, `upsert_reply`, `settle_run`, `SignalStop`); `pump()` starts queued
+  prompts while a slot is free — only `HarnessKind::Fake` spawns `fake::spawn_fake_run`, other
+  harnesses settle as failed ("not wired into the engine yet").
+- `src/mcp.rs` — loopback HTTP/1.1 JSON-RPC 2.0 on `127.0.0.1:0`, bearer token compared in
+  constant time (401 without it), body capped at 1 MiB, methods `initialize`, `ping`,
+  `tools/list`, `tools/call`, notifications answer 202; each `tools/call` becomes
+  `EngineCommand::ToolCall` with `Caller::engine_token()` and business `DbError`s come back as
+  `isError: true` envelopes.
+- `src/mcp_tools.rs` — the 30 `mcp__agentkit__*` tools (agents 4, messages 1, notes 4, file
+  locks 3, tasks/handoffs 7, milestones 3, browser 8 through `NullBrowserBridge`).
+- Fixes in existing modules: `model::HarnessProbe` (used by `snapshot.rs`) was missing;
+  `tasks.rs` called `latest_unresolved_handoff` without the `query::` path;
+  `milestones::run_check` needed `Ok(...?)` around two `with_conn` queries and
+  `ApprovalState::Approved.as_str()` instead of a nonexistent `APPROVED`; `snapshot.rs` queries
+  for `agentkit_provider_holds` / `agentkit_browser_sites` / `agentkit_allowed_commands` used
+  column names the v38 schema does not have (fixed to the real columns).
+- `examples/engine_smoke.rs`: temp-file DB → boot → workspace/agent/chat → enqueue prompt →
+  fake run streams 4 chunks → settles → the whole reply is stored → snapshot/changes → MCP
+  over TCP (401 without bearer, initialize, 30 tools, tools/call list_agents).
+  Both `cargo run --offline -p agentkit-engine --example db_smoke` and `--example engine_smoke`
+  print `ALL PASS`.
