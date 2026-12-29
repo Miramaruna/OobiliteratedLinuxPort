@@ -201,3 +201,45 @@ declared in `lib.rs` and did not compile. Added:
   over TCP (401 without bearer, initialize, 30 tools, tools/call list_agents).
   Both `cargo run --offline -p agentkit-engine --example db_smoke` and `--example engine_smoke`
   print `ALL PASS`.
+
+## Revanced: `freebuff_wire` wired into the sidecar (2026-12-29)
+
+`servers::sidecar::start()` now calls `start_freebuff_wire()`: when `OLLIECODE_FREEBUFF_WIRE` is
+set (anything but `0`/`false`/`off`/`no`) the wire from `freebuff_wire::FreebuffWire::from_env()`
+is started once per process (ephemeral loopback port unless `OLLIECODE_FREEBUFF_WIRE_PORT`, CA in
+`<data base>/olliEcode` unless `OLLIECODE_FREEBUFF_WIRE_CA`), logs
+`opencode-rune: freebuff wire listening on http://127.0.0.1:<port> (CA …)`, and is stopped in
+`sidecar::dispose()`. `sidecar::freebuff_wire_url()` returns the base URL while it runs.
+
+## Revanced: P3 harness adapters in `agentkit-engine` (2026-12-29)
+
+- `src/harnesses/cli.rs`: `CliAdapter` for `custom-cli`, `claude-code`, `codex`, `gemini`,
+  `opencode`. Program resolution: `AGENTKIT_<KIND>_PATH` override else the CLI on `PATH`
+  (`claude`, `codex`, `gemini`, `opencode`); `custom-cli` requires `AGENTKIT_CUSTOM_CLI_PATH` and
+  reads its arguments from `AGENTKIT_CUSTOM_CLI_ARGS` (whitespace split, no shell) with the prompt
+  on stdin. Known CLIs get the prompt as an argument (`claude -p`, `codex exec`, `gemini -p`,
+  `opencode run`). Children run with the whitelist env plus `AGENTKIT_MCP_URL`,
+  `AGENTKIT_MCP_TOKEN`, `AGENTKIT_PROFILE_DIR`, `AGENTKIT_THREAD_ID`, `AGENTKIT_RUN_ID`;
+  stdout/stderr lines become `RunOutput` events; the stop flag kills the child; a missing
+  program settles the run as failed with a readable error.
+- `src/harnesses/openai_compat.rs`: `OpenAiCompatAdapter` for `openai-compat`
+  (`AGENTKIT_OPENAI_BASE_URL`, default `https://api.openai.com/v1`, `AGENTKIT_OPENAI_API_KEY`,
+  default model `gpt-4o-mini`) and `freebuff` (`AGENTKIT_FREEBUFF_URL`, default
+  `http://127.0.0.1:4699/v1`, `AGENTKIT_FREEBUFF_TOKEN`, default model
+  `freebuff/deepseek-v4.1-flash`). `POST {base}/chat/completions` with `stream: false` through
+  `ureq` (rustls; `ureq` added to the crate's Cargo.toml); the assistant text of
+  `choices[0].message.content` is emitted as one `RunOutput`; HTTP errors/timeouts fail the run.
+- `harnesses::launch(kind, req, ctx, event_tx, stop)` picks the adapter; the actor's `pump()`
+  builds the `RunRequest`/`RunContext` from the chat row (harness, model, effort, access,
+  workspace root or chat cwd) and launches every kind, settling a launch error as `RunFinished`.
+- `examples/engine_smoke.rs` now runs three phases: `fake` (4 streamed chunks), `custom-cli`
+  (`/bin/cat` echoes the prompt: reply `echo me through custom-cli`) and `freebuff` against a
+  stub loopback OpenAI-compatible endpoint (reply `stub freebuff reply`). `db_smoke` and
+  `engine_smoke` both print `ALL PASS`.
+
+## Revanced: `build.sh` and the fork window title (2026-12-29)
+
+`oobiliteratedRevanced/build.sh` runs `sync-plugins.sh` and the release-quick build with
+`OPENCODE_RUNE_WINDOW_TITLE=oobliterated` (the fork's product name: the fork's strings say
+"another copy of oobliterated has this profile open", "oobliterated Multi Agents"), so the
+window and product identity read `oobliterated` instead of `OpenCode (Rune)`.

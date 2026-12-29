@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 910be04..8b8f9c8 100644
+index 910be04..33a790e 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -39,6 +39,18 @@ version = "2.0.1"
+@@ -39,6 +39,19 @@ version = "2.0.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
  
@@ -16,12 +16,13 @@ index 910be04..8b8f9c8 100644
 + "serde_json",
 + "sha2",
 + "thiserror 2.0.21",
++ "ureq",
 +]
 +
  [[package]]
  name = "ahash"
  version = "0.8.12"
-@@ -3183,6 +3195,7 @@ dependencies = [
+@@ -3183,6 +3196,7 @@ dependencies = [
   "opencode-ui",
   "procwatch",
   "project-icon",
@@ -29,7 +30,7 @@ index 910be04..8b8f9c8 100644
   "rune",
   "rune-drive",
   "rune-kit-core",
-@@ -3195,6 +3208,7 @@ dependencies = [
+@@ -3195,6 +3209,7 @@ dependencies = [
   "rune-register",
   "rune-theme-opencode",
   "rustc-hash 2.1.3",
@@ -3350,7 +3351,7 @@ index 0000000..cea54e4
 +    Some(out)
 +}
 diff --git a/apps/desktop/src/workspace/servers/sidecar/mod.rs b/apps/desktop/src/workspace/servers/sidecar/mod.rs
-index 3e4223d..d4774ce 100644
+index 3e4223d..ac46e2e 100644
 --- a/apps/desktop/src/workspace/servers/sidecar/mod.rs
 +++ b/apps/desktop/src/workspace/servers/sidecar/mod.rs
 @@ -14,6 +14,7 @@
@@ -3361,12 +3362,79 @@ index 3e4223d..d4774ce 100644
  mod probe;
  mod process;
  mod pty_handoff;
+@@ -101,9 +102,58 @@ pub fn managed() -> bool {
+     allowed && !super::local_server_disabled()
+ }
+ 
++/// The local Freebuff wire (`freebuff_wire::FreebuffWire`), started when
++/// `OLLIECODE_FREEBUFF_WIRE` is enabled and kept for the process lifetime.
++static FREEBUFF_WIRE: OnceLock<Mutex<Option<freebuff_wire::FreebuffWire>>> = OnceLock::new();
++
++fn freebuff_wire_slot() -> &'static Mutex<Option<freebuff_wire::FreebuffWire>> {
++    FREEBUFF_WIRE.get_or_init(|| Mutex::new(None))
++}
++
++/// Starts the local Freebuff wire when `OLLIECODE_FREEBUFF_WIRE` is enabled (idempotent).
++/// The wire listens on loopback with an ephemeral port unless `OLLIECODE_FREEBUFF_WIRE_PORT`
++/// names one, and keeps its CA under `<data base>/olliEcode` unless `OLLIECODE_FREEBUFF_WIRE_CA`
++/// points elsewhere.
++pub fn start_freebuff_wire() {
++    let slot = freebuff_wire_slot();
++    let mut guard = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    if guard.is_some() {
++        return;
++    }
++    match freebuff_wire::FreebuffWire::from_env() {
++        Ok(Some(wire)) => {
++            eprintln!(
++                "opencode-rune: freebuff wire listening on {} (CA {})",
++                wire.url(),
++                wire.ca_cert_path().display()
++            );
++            *guard = Some(wire);
++        }
++        Ok(None) => {}
++        Err(err) => eprintln!("opencode-rune: freebuff wire not started: {err}"),
++    }
++}
++
++/// The running Freebuff wire's base URL (`http://127.0.0.1:<port>`), when it was started.
++pub fn freebuff_wire_url() -> Option<String> {
++    let slot = FREEBUFF_WIRE.get()?;
++    let guard = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    guard.as_ref().map(freebuff_wire::FreebuffWire::url)
++}
++
++/// Stops the Freebuff wire and joins its threads.
++pub fn stop_freebuff_wire() {
++    let Some(slot) = FREEBUFF_WIRE.get() else { return };
++    let wire = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
++    if let Some(mut wire) = wire {
++        wire.shutdown();
++    }
++}
++
+ /// Starts (or restarts after [`disable`]) the background service machine, matching
+ /// startSidecarProbe + BackgroundServiceMachine.make in official Desktop.
+ pub fn start() {
++    start_freebuff_wire();
+     if !managed() {
+         return;
+     }
+@@ -376,6 +426,7 @@ pub fn register_wake(wake: rune::Waker) {
+ /// Disposes waiters on app quit without stopping the detached background service daemon
+ /// (matching official background-service-machine.ts:346).
+ pub fn dispose() {
++    stop_freebuff_wire();
+     let Some(m) = MANAGER.get() else { return };
+     m.disposed.store(true, Ordering::Release);
+     {
 diff --git a/crates/agentkit-engine/Cargo.toml b/crates/agentkit-engine/Cargo.toml
 new file mode 100644
-index 0000000..36c9d6d
+index 0000000..ce9ba95
 --- /dev/null
 +++ b/crates/agentkit-engine/Cargo.toml
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,18 @@
 +[package]
 +name = "agentkit-engine"
 +version = "0.1.0"
@@ -3380,6 +3448,7 @@ index 0000000..36c9d6d
 +serde_json.workspace = true
 +sha2 = "0.10"
 +thiserror = "2"
++ureq = { workspace = true, features = ["rustls"] }
 +getrandom = "0.3"
 +
 +[lints]
@@ -4016,10 +4085,10 @@ index 0000000..25afa59
 +}
 diff --git a/crates/agentkit-engine/examples/engine_smoke.rs b/crates/agentkit-engine/examples/engine_smoke.rs
 new file mode 100644
-index 0000000..f474435
+index 0000000..e4dc545
 --- /dev/null
 +++ b/crates/agentkit-engine/examples/engine_smoke.rs
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,249 @@
 +//! End-to-end smoke for the engine actor: in-memory DB → boot → workspace/agent/chat → prompt →
 +//! fake run settles → snapshot and transcript; then the loopback MCP server (auth, initialize,
 +//! tools/list, tools/call).
@@ -4033,7 +4102,6 @@ index 0000000..f474435
 +
 +use serde_json::{json, Value};
 +
-+use agentkit_engine::engine::context::Caller;
 +use agentkit_engine::engine::{teams, Engine, EngineConfig};
 +use agentkit_engine::model::{AgentRole, PromptSource};
 +use agentkit_engine::Db;
@@ -4121,6 +4189,80 @@ index 0000000..f474435
 +    );
 +    assert!(call.contains("Boss"), "tools/call list_agents: {call}");
 +
++    // Phase 2: custom-cli — /bin/cat echoes the prompt it reads on stdin.
++    // SAFETY: the smoke runs single-threaded up to this point; the harness reads the variable when the run starts.
++    unsafe { std::env::set_var("AGENTKIT_CUSTOM_CLI_PATH", "/bin/cat") };
++    let cli_agent = engine.create_agent(teams::NewAgent {
++        name: "Cli".into(),
++        role: Some(AgentRole::Worker),
++        harness: Some("custom-cli".into()),
++        cwd: "/tmp".into(),
++        purpose: "cli".into(),
++        instructions: String::new(),
++        color: 0,
++        model: None,
++        effort: None,
++        access: None,
++    })?;
++    let cli_chat = engine.create_chat(teams::NewChat {
++        agent_id: cli_agent["id"].as_str().unwrap_or_default().to_string(),
++        workspace_id: Some(workspace_id.clone()),
++        title: "cli chat".into(),
++        harness: Some("custom-cli".into()),
++        cwd: None,
++        model: None,
++        effort: None,
++        access: None,
++    })?;
++    let cli_thread = cli_chat["id"].as_str().unwrap_or_default().to_string();
++    engine.enqueue_prompt(&cli_thread, "echo me through custom-cli", PromptSource::User)?;
++
++    // Phase 3: freebuff — a stub OpenAI-compatible endpoint on loopback answers the completion.
++    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
++    let stub_port = listener.local_addr()?.port();
++    let stub = thread::spawn(move || {
++        if let Ok((mut stream, _)) = listener.accept() {
++            let mut buf = [0u8; 8192];
++            let _ = stream.read(&mut buf);
++            let body = json!({"choices":[{"message":{"role":"assistant","content":"stub freebuff reply"}}]}).to_string();
++            let response = format!(
++                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
++                body.len()
++            );
++            let _ = stream.write_all(response.as_bytes());
++        }
++    });
++    unsafe {
++        std::env::set_var("AGENTKIT_FREEBUFF_URL", format!("http://127.0.0.1:{stub_port}/v1"));
++        std::env::set_var("AGENTKIT_FREEBUFF_TOKEN", "smoke-token");
++    }
++    let fb_agent = engine.create_agent(teams::NewAgent {
++        name: "Freebuff".into(),
++        role: Some(AgentRole::Worker),
++        harness: Some("freebuff".into()),
++        cwd: "/tmp".into(),
++        purpose: "freebuff".into(),
++        instructions: String::new(),
++        color: 0,
++        model: None,
++        effort: None,
++        access: None,
++    })?;
++    let fb_chat = engine.create_chat(teams::NewChat {
++        agent_id: fb_agent["id"].as_str().unwrap_or_default().to_string(),
++        workspace_id: Some(workspace_id.clone()),
++        title: "freebuff chat".into(),
++        harness: Some("freebuff".into()),
++        cwd: None,
++        model: None,
++        effort: None,
++        access: None,
++    })?;
++    let fb_thread = fb_chat["id"].as_str().unwrap_or_default().to_string();
++    engine.enqueue_prompt(&fb_thread, "hello freebuff", PromptSource::User)?;
++    thread::sleep(Duration::from_millis(900));
++    let _ = stub.join();
++
 +    engine.shutdown();
 +
 +    // The transcript: the prompt item and the streamed fake reply.
@@ -4149,8 +4291,17 @@ index 0000000..f474435
 +        Ok(rows.collect::<Result<Vec<_>, _>>()?)
 +    })?;
 +    let stdout_chunks = events.iter().filter(|(_, stream, kind, _)| stream == "stdout" && kind == "text").count();
-+    assert_eq!(stdout_chunks, 4, "four streamed chunks: {events:?}");
++    // 4 fake chunks + 1 custom-cli line + 1 freebuff completion.
++    assert_eq!(stdout_chunks, 6, "stdout events across the three runs: {events:?}");
++    assert!(events.iter().any(|(_, _, _, raw)| raw == "echo me through custom-cli"), "custom-cli stdout recorded");
++    assert!(events.iter().any(|(_, _, _, raw)| raw == "stub freebuff reply"), "freebuff completion recorded");
 +    assert!(events.iter().any(|(_, _, kind, _)| kind == "state"), "state events recorded");
++    let cli_reply = reply_for(&reopened, &cli_thread)?;
++    assert_eq!(cli_reply, "echo me through custom-cli", "custom-cli reply: {cli_reply:?}");
++    println!("[engine-smoke] custom-cli reply: {cli_reply:?}");
++    let fb_reply = reply_for(&reopened, &fb_thread)?;
++    assert_eq!(fb_reply, "stub freebuff reply", "freebuff reply: {fb_reply:?}");
++    println!("[engine-smoke] freebuff reply: {fb_reply:?}");
 +    drop(reopened);
 +    let _ = std::fs::remove_dir_all(&dir);
 +    println!("[engine-smoke] ALL PASS");
@@ -4170,6 +4321,22 @@ index 0000000..f474435
 +    let mut response = String::new();
 +    stream.read_to_string(&mut response).expect("read");
 +    response
++}
++
++fn reply_for(db: &Db, thread_id: &str) -> Result<String, Box<dyn std::error::Error>> {
++    let items: Vec<(String, String)> = db.with_conn(|conn| {
++        let mut stmt = conn.prepare(
++            "SELECT item_type, text FROM agentkit_thread_items WHERE thread_id = ?1 ORDER BY position",
++        )?;
++        let rows = stmt.query_map([thread_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
++        Ok(rows.collect::<Result<Vec<_>, _>>()?)
++    })?;
++    Ok(items
++        .into_iter()
++        .filter(|(kind, _)| kind == "reply")
++        .map(|(_, text)| text)
++        .next()
++        .unwrap_or_default())
 +}
 diff --git a/crates/agentkit-engine/src/browser_bridge.rs b/crates/agentkit-engine/src/browser_bridge.rs
 new file mode 100644
@@ -6728,10 +6895,10 @@ index 0000000..51c84fd
 +}
 diff --git a/crates/agentkit-engine/src/engine.rs b/crates/agentkit-engine/src/engine.rs
 new file mode 100644
-index 0000000..f376706
+index 0000000..4f48434
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine.rs
-@@ -0,0 +1,658 @@
+@@ -0,0 +1,703 @@
 +//! The engine actor: one thread owns the [`Db`] and the in-memory run state.
 +//!
 +//! UI and MCP callers send an [`EngineCommand`] over an mpsc channel and wait for a
@@ -6764,7 +6931,7 @@ index 0000000..f376706
 +use serde_json::{json, Value};
 +
 +use crate::db::{Db, DbError};
-+use crate::harnesses::{fake, HarnessKind};
++use crate::harnesses::{self, HarnessKind, RunContext, RunRequest};
 +use crate::ids;
 +use crate::mcp::McpServer;
 +use crate::model::{PromptKind, PromptSource, RunState};
@@ -6784,6 +6951,8 @@ index 0000000..f376706
 +    pub egress: Value,
 +    /// Start the loopback MCP server on `127.0.0.1:0`.
 +    pub mcp: bool,
++    /// Directory handed to harnesses as `AGENTKIT_PROFILE_DIR`.
++    pub profile_dir: PathBuf,
 +}
 +
 +impl Default for EngineConfig {
@@ -6793,6 +6962,7 @@ index 0000000..f376706
 +            auto_jb_enabled: false,
 +            egress: Value::Null,
 +            mcp: true,
++            profile_dir: std::env::temp_dir().join("agentkit-profile"),
 +        }
 +    }
 +}
@@ -6962,9 +7132,10 @@ index 0000000..f376706
 +        let actor_tx = tx.clone();
 +        let actor_config = config.clone();
 +        let actor_instance = instance_id.clone();
++        let actor_token = token.clone();
 +        let join = thread::Builder::new()
 +            .name("agentkit-engine".into())
-+            .spawn(move || actor_loop(db, actor_instance, actor_config, recovered, port, rx, actor_tx))?;
++            .spawn(move || actor_loop(db, actor_instance, actor_config, recovered, port, actor_token, rx, actor_tx))?;
 +
 +        Ok(Engine {
 +            tx,
@@ -7152,6 +7323,7 @@ index 0000000..f376706
 +    stops: BTreeMap<String, Arc<AtomicBool>>,
 +    tx: Sender<ActorMsg>,
 +    mcp_port: u16,
++    mcp_token: String,
 +}
 +
 +fn actor_loop(
@@ -7160,6 +7332,7 @@ index 0000000..f376706
 +    config: EngineConfig,
 +    recovered: u32,
 +    mcp_port: u16,
++    mcp_token: String,
 +    rx: Receiver<ActorMsg>,
 +    tx: Sender<ActorMsg>,
 +) {
@@ -7174,6 +7347,7 @@ index 0000000..f376706
 +        stops: BTreeMap::new(),
 +        tx,
 +        mcp_port,
++        mcp_token,
 +    };
 +    let mut shutdown: Option<Sender<()>> = None;
 +    while shutdown.is_none() {
@@ -7276,16 +7450,54 @@ index 0000000..f376706
 +            let stop = Arc::new(AtomicBool::new(false));
 +            self.stops.insert(run_id.clone(), stop.clone());
 +            self.state.active.insert(run_id.clone(), active);
-+            let harness = teams::get_chat(&self.db, &prompt.thread_id)
-+                .map(|chat| chat.harness)
-+                .unwrap_or_default();
-+            if HarnessKind::parse(&harness) == HarnessKind::Fake {
-+                let _ = fake::spawn_fake_run(run_id, prompt.prompt, self.tx.clone(), stop);
-+            } else {
++            let chat = teams::get_chat(&self.db, &prompt.thread_id).ok();
++            let (harness, agent_id, model, effort, access, workspace) = match &chat {
++                Some(chat) => {
++                    let root = chat
++                        .workspace_id
++                        .as_deref()
++                        .and_then(|id| teams::get_workspace(&self.db, id).ok())
++                        .map(|ws| ws.canonical_root)
++                        .unwrap_or_default();
++                    let cwd = if chat.cwd.trim().is_empty() { root } else { chat.cwd.clone() };
++                    (
++                        chat.harness.clone(),
++                        chat.agent_id.clone(),
++                        chat.model.clone(),
++                        chat.effort.clone(),
++                        chat.access.clone(),
++                        cwd,
++                    )
++                }
++                None => (String::new(), String::new(), String::new(), String::new(), String::new(), String::new()),
++            };
++            let kind = HarnessKind::parse(&harness);
++            let workspace_dir = PathBuf::from(&workspace);
++            let workspace_dir = if workspace_dir.is_dir() { workspace_dir } else { std::env::temp_dir() };
++            let request = RunRequest {
++                run_id: run_id.clone(),
++                thread_id: prompt.thread_id.clone(),
++                agent_id,
++                prompt: prompt.prompt.clone(),
++                model,
++                effort,
++                access,
++                attachments_json: None,
++            };
++            let ctx = RunContext {
++                workspace: workspace_dir,
++                thread_id: prompt.thread_id.clone(),
++                run_id: run_id.clone(),
++                mcp_url: if self.mcp_port == 0 { String::new() } else { format!("http://127.0.0.1:{}/mcp", self.mcp_port) },
++                mcp_token: self.mcp_token.clone(),
++                profile_dir: self.config.profile_dir.clone(),
++                now_unix_ms: ids::now_unix_ms(),
++            };
++            if let Err(err) = harnesses::launch(kind, request, &ctx, self.tx.clone(), stop) {
 +                let _ = self.tx.send(ActorMsg::Event(EngineEvent::RunFinished {
 +                    run_id,
 +                    outcome: RunOutcome::Failed,
-+                    error: Some(format!("the {harness} harness is not wired into the engine yet")),
++                    error: Some(err.to_string()),
 +                }));
 +            }
 +        }
@@ -11603,22 +11815,29 @@ index 0000000..17df071
 +}
 diff --git a/crates/agentkit-engine/src/harnesses.rs b/crates/agentkit-engine/src/harnesses.rs
 new file mode 100644
-index 0000000..a894278
+index 0000000..2341ea4
 --- /dev/null
 +++ b/crates/agentkit-engine/src/harnesses.rs
-@@ -0,0 +1,315 @@
+@@ -0,0 +1,374 @@
 +//! Harness adapter contract (`HarnessKind`, `HarnessAdapter`), the launch/probe/result types and
 +//! the Linux executable-resolution helper used by the CLI adapters.
 +//!
 +//! Adapter selection is by `chat_threads.harness` (falling back to `provider`, then `fake`).
 +//! P1 ships the `fake` adapter in [`fake`]; the real CLI/HTTP adapters plug into the same trait.
 +
++pub mod cli;
 +pub mod fake;
++pub mod openai_compat;
 +
 +use std::path::{Path, PathBuf};
++use std::sync::atomic::AtomicBool;
++use std::sync::mpsc::Sender;
++use std::sync::Arc;
++use std::thread::JoinHandle;
 +
 +use serde::{Deserialize, Serialize};
 +
++use crate::engine::ActorMsg;
 +use crate::model::RunState;
 +
 +/// The harness kinds the map knows. Values are the `chat_threads.harness` TEXT values.
@@ -11922,6 +12141,389 @@ index 0000000..a894278
 +    }
 +    env
 +}
++
++/// An owned run context handed to a harness worker thread.
++#[derive(Debug, Clone)]
++pub struct RunContext {
++    pub workspace: PathBuf,
++    pub thread_id: String,
++    pub run_id: String,
++    pub mcp_url: String,
++    pub mcp_token: String,
++    pub profile_dir: PathBuf,
++    pub now_unix_ms: i64,
++}
++
++impl RunContext {
++    pub fn borrowed(&self) -> HarnessContext<'_> {
++        HarnessContext {
++            workspace: &self.workspace,
++            thread_id: &self.thread_id,
++            run_id: &self.run_id,
++            mcp_url: &self.mcp_url,
++            mcp_token: &self.mcp_token,
++            profile_dir: &self.profile_dir,
++            now_unix_ms: self.now_unix_ms,
++        }
++    }
++}
++
++/// Launch a run for any harness kind: validates the adapter configuration and spawns the worker
++/// thread that emits `EngineEvent`s (`RunStarted`, `RunOutput`s, `RunFinished`).
++pub fn launch(
++    kind: HarnessKind,
++    req: RunRequest,
++    ctx: &RunContext,
++    event_tx: Sender<ActorMsg>,
++    stop: Arc<AtomicBool>,
++) -> Result<JoinHandle<()>, HarnessError> {
++    match kind {
++        HarnessKind::Fake => Ok(fake::spawn_fake_run(req.run_id.clone(), req.prompt.clone(), event_tx, stop)),
++        HarnessKind::CustomCli | HarnessKind::ClaudeCode | HarnessKind::Codex | HarnessKind::Gemini | HarnessKind::OpenCode => {
++            let context = ctx.borrowed();
++            let adapter = cli::CliAdapter::new(kind);
++            let spec = adapter.prepare(&req, &AccountView::default(), &context)?;
++            cli::spawn_run(spec, req.run_id.clone(), event_tx, stop)
++        }
++        HarnessKind::OpenAiCompat | HarnessKind::Freebuff => {
++            let context = ctx.borrowed();
++            let adapter = openai_compat::OpenAiCompatAdapter::new(kind);
++            adapter.prepare(&req, &AccountView::default(), &context)?;
++            openai_compat::spawn_run(kind, req, event_tx, stop)
++        }
++    }
++}
+diff --git a/crates/agentkit-engine/src/harnesses/cli.rs b/crates/agentkit-engine/src/harnesses/cli.rs
+new file mode 100644
+index 0000000..dea9e61
+--- /dev/null
++++ b/crates/agentkit-engine/src/harnesses/cli.rs
+@@ -0,0 +1,325 @@
++//! CLI harness adapters: `custom-cli`, `claude-code`, `codex`, `gemini` and `opencode`.
++//!
++//! Each adapter resolves its executable on Linux (an explicit `AGENTKIT_<KIND>_PATH` or the
++//! program on `PATH`), builds the argument vector as an array (never through a shell), spawns
++//! the process with the minimal environment whitelist plus the engine's `AGENTKIT_*` variables,
++//! and streams stdout/stderr lines back to the actor as `EngineEvent::RunOutput`s.
++
++use std::io::{BufRead, BufReader, Write};
++use std::path::PathBuf;
++use std::process::{Command, Stdio};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::mpsc::Sender;
++use std::sync::Arc;
++use std::thread::{self, JoinHandle};
++use std::time::{Duration, Instant};
++
++use super::{
++    AccountView, HarnessAdapter, HarnessContext, HarnessError, HarnessKind, LaunchSpec,
++    ProcessOutcome, ProbeResult, RunEventPart, RunRequest, RunSummary,
++};
++use crate::engine::state::{EngineEvent, RunOutcome};
++use crate::engine::ActorMsg;
++use crate::model::{RunEventStream, RunState};
++
++/// How often the waiter checks the stop flag while the process runs.
++const POLL: Duration = Duration::from_millis(20);
++
++/// The default program name for a CLI harness (`custom-cli` has none: it must name its binary).
++pub fn default_program(kind: HarnessKind) -> Option<&'static str> {
++    match kind {
++        HarnessKind::ClaudeCode => Some("claude"),
++        HarnessKind::Codex => Some("codex"),
++        HarnessKind::Gemini => Some("gemini"),
++        HarnessKind::OpenCode => Some("opencode"),
++        _ => None,
++    }
++}
++
++/// The explicit `AGENTKIT_<KIND>_PATH` override for a CLI harness.
++pub fn env_override(kind: HarnessKind) -> Option<String> {
++    let name = kind.path_env()?;
++    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
++}
++
++/// The `custom-cli` arguments from `AGENTKIT_CUSTOM_CLI_ARGS` (whitespace split, no shell).
++fn custom_args() -> Vec<String> {
++    std::env::var("AGENTKIT_CUSTOM_CLI_ARGS")
++        .ok()
++        .map(|raw| raw.split_whitespace().map(str::to_owned).collect())
++        .unwrap_or_default()
++}
++
++/// Build the launch spec for a CLI harness. The prompt goes on stdin for `custom-cli` and as an
++/// argument for the known CLIs.
++pub fn build_spec(kind: HarnessKind, req: &RunRequest, ctx: &HarnessContext<'_>) -> Result<LaunchSpec, HarnessError> {
++    let program = match kind {
++        HarnessKind::CustomCli => env_override(kind).ok_or_else(|| {
++            HarnessError::BadConfig(
++                "custom-cli needs AGENTKIT_CUSTOM_CLI_PATH (the program to run)".into(),
++            )
++        })?,
++        other => {
++            let base = default_program(other)
++                .ok_or_else(|| HarnessError::BadConfig(format!("{} is not a CLI harness", other.as_str())))?;
++            env_override(other).unwrap_or_else(|| base.to_string())
++        }
++    };
++    let resolved = super::resolve_executable(&program, None)?;
++    let (args, stdin_json): (Vec<String>, Option<Vec<u8>>) = match kind {
++        HarnessKind::CustomCli => (custom_args(), Some(req.prompt.as_bytes().to_vec())),
++        HarnessKind::ClaudeCode => (vec!["-p".into(), req.prompt.clone()], None),
++        HarnessKind::Codex => (vec!["exec".into(), req.prompt.clone()], None),
++        HarnessKind::Gemini => (vec!["-p".into(), req.prompt.clone()], None),
++        HarnessKind::OpenCode => (vec!["run".into(), req.prompt.clone()], None),
++        _ => return Err(HarnessError::BadConfig(format!("{} is not a CLI harness", kind.as_str()))),
++    };
++    let mut env = super::child_env_whitelist();
++    env.push(("AGENTKIT_MCP_URL".into(), ctx.mcp_url.to_string()));
++    env.push(("AGENTKIT_MCP_TOKEN".into(), ctx.mcp_token.to_string()));
++    env.push(("AGENTKIT_PROFILE_DIR".into(), ctx.profile_dir.display().to_string()));
++    env.push(("AGENTKIT_THREAD_ID".into(), ctx.thread_id.to_string()));
++    env.push(("AGENTKIT_RUN_ID".into(), ctx.run_id.to_string()));
++    if kind == HarnessKind::ClaudeCode {
++        env.push(("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into()));
++    }
++    Ok(LaunchSpec {
++        program: resolved.display().to_string(),
++        args,
++        env,
++        cwd: ctx.workspace.to_path_buf(),
++        stdin_json,
++        timeout_ms: Some(30 * 60 * 1000),
++    })
++}
++
++/// The `HarnessAdapter` for a CLI harness.
++pub struct CliAdapter {
++    kind: HarnessKind,
++}
++
++impl CliAdapter {
++    pub fn new(kind: HarnessKind) -> Self {
++        CliAdapter { kind }
++    }
++}
++
++impl HarnessAdapter for CliAdapter {
++    fn kind(&self) -> HarnessKind {
++        self.kind
++    }
++
++    fn probe(&self, _account: &AccountView, _ctx: &HarnessContext<'_>) -> ProbeResult {
++        let program = match self.kind {
++            HarnessKind::CustomCli => match env_override(self.kind) {
++                Some(path) => path,
++                None => {
++                    return ProbeResult {
++                        available: false,
++                        detail: "set AGENTKIT_CUSTOM_CLI_PATH".into(),
++                    }
++                }
++            },
++            other => env_override(other).unwrap_or_else(|| default_program(other).unwrap_or("").to_string()),
++        };
++        match super::resolve_executable(&program, None) {
++            Ok(path) => ProbeResult { available: true, detail: path.display().to_string() },
++            Err(err) => ProbeResult { available: false, detail: err.to_string() },
++        }
++    }
++
++    fn prepare(
++        &self,
++        req: &RunRequest,
++        _account: &AccountView,
++        ctx: &HarnessContext<'_>,
++    ) -> Result<LaunchSpec, HarnessError> {
++        build_spec(self.kind, req, ctx)
++    }
++
++    fn parse_stdout(&self, line: &str) -> Vec<RunEventPart> {
++        vec![RunEventPart::Text { text: line.to_string() }]
++    }
++
++    fn parse_stderr(&self, line: &str) -> Vec<RunEventPart> {
++        vec![RunEventPart::Error { text: line.to_string() }]
++    }
++
++    fn finalize(&self, outcome: &ProcessOutcome) -> RunSummary {
++        let state = if outcome.stopped {
++            RunState::Stopped
++        } else if outcome.timed_out || outcome.error.is_some() {
++            RunState::Failed
++        } else if outcome.exit_code.unwrap_or(0) == 0 {
++            RunState::Completed
++        } else {
++            RunState::Failed
++        };
++        let error = outcome.error.clone().or_else(|| {
++            if state == RunState::Failed {
++                Some(format!("the harness exited with {}", outcome.exit_code.map_or("no code".into(), |c| c.to_string())))
++            } else {
++                None
++            }
++        });
++        RunSummary { state, exit_code: outcome.exit_code, error, cost_usd: 0.0 }
++    }
++}
++
++/// Spawn a CLI run on its own thread: emits `RunStarted`, streams stdout/stderr lines as
++/// `RunOutput`s, then `RunFinished`. The stop flag kills the child.
++pub fn spawn_run(
++    spec: LaunchSpec,
++    run_id: String,
++    event_tx: Sender<ActorMsg>,
++    stop: Arc<AtomicBool>,
++) -> Result<JoinHandle<()>, HarnessError> {
++    let handle = thread::Builder::new()
++        .name(format!("agentkit-cli-{run_id}"))
++        .spawn(move || run_process(spec, run_id, event_tx, stop))
++        .map_err(HarnessError::Io)?;
++    Ok(handle)
++}
++
++fn run_process(spec: LaunchSpec, run_id: String, event_tx: Sender<ActorMsg>, stop: Arc<AtomicBool>) {
++    let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunStarted { run_id: run_id.clone() }));
++    let mut command = Command::new(&spec.program);
++    command
++        .args(&spec.args)
++        .env_clear()
++        .envs(spec.env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
++        .current_dir(&spec.cwd)
++        .stdin(if spec.stdin_json.is_some() { Stdio::piped() } else { Stdio::null() })
++        .stdout(Stdio::piped())
++        .stderr(Stdio::piped());
++    let mut child = match command.spawn() {
++        Ok(child) => child,
++        Err(err) => {
++            let message = if err.kind() == std::io::ErrorKind::NotFound {
++                format!("{} was not found", spec.program)
++            } else {
++                format!("could not start {}: {err}", spec.program)
++            };
++            let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunFinished {
++                run_id,
++                outcome: RunOutcome::Failed,
++                error: Some(message),
++            }));
++            return;
++        }
++    };
++    if let Some(input) = &spec.stdin_json {
++        if let Some(mut stdin) = child.stdin.take() {
++            let _ = stdin.write_all(input);
++            let _ = stdin.flush();
++        }
++    }
++    let stdout = child.stdout.take();
++    let stderr = child.stderr.take();
++    let out_tx = event_tx.clone();
++    let out_run = run_id.clone();
++    let out_reader = stdout.map(|stream| {
++        thread::spawn(move || {
++            for line in BufReader::new(stream).lines() {
++                let Ok(line) = line else { break };
++                if out_tx
++                    .send(ActorMsg::Event(EngineEvent::RunOutput {
++                        run_id: out_run.clone(),
++                        stream: RunEventStream::Stdout,
++                        kind: "text".into(),
++                        text: line,
++                    }))
++                    .is_err()
++                {
++                    break;
++                }
++            }
++        })
++    });
++    let err_tx = event_tx.clone();
++    let err_run = run_id.clone();
++    let err_reader = stderr.map(|stream| {
++        thread::spawn(move || {
++            for line in BufReader::new(stream).lines() {
++                let Ok(line) = line else { break };
++                if err_tx
++                    .send(ActorMsg::Event(EngineEvent::RunOutput {
++                        run_id: err_run.clone(),
++                        stream: RunEventStream::Stderr,
++                        kind: "text".into(),
++                        text: line,
++                    }))
++                    .is_err()
++                {
++                    break;
++                }
++            }
++        })
++    });
++
++    let started = Instant::now();
++    let deadline = spec.timeout_ms.map(|ms| started + Duration::from_millis(ms));
++    let mut stopped = false;
++    let mut timed_out = false;
++    let mut exit_code = None;
++    loop {
++        match child.try_wait() {
++            Ok(Some(status)) => {
++                exit_code = status.code();
++                break;
++            }
++            Ok(None) => {}
++            Err(_) => break,
++        }
++        if stop.load(Ordering::SeqCst) {
++            stopped = true;
++            let _ = child.kill();
++            if let Ok(status) = child.wait() {
++                exit_code = status.code();
++            }
++            break;
++        }
++        if deadline.is_some_and(|end| Instant::now() >= end) {
++            timed_out = true;
++            let _ = child.kill();
++            let _ = child.wait();
++            break;
++        }
++        thread::sleep(POLL);
++    }
++    if let Some(reader) = out_reader {
++        let _ = reader.join();
++    }
++    if let Some(reader) = err_reader {
++        let _ = reader.join();
++    }
++    let outcome = if stopped {
++        RunOutcome::Stopped
++    } else if timed_out {
++        RunOutcome::Failed
++    } else if exit_code.unwrap_or(1) == 0 {
++        RunOutcome::Completed
++    } else {
++        RunOutcome::Failed
++    };
++    let error = match outcome {
++        RunOutcome::Failed if timed_out => Some("the harness timed out".to_string()),
++        RunOutcome::Failed => Some(format!(
++            "{} exited with {}",
++            spec.program,
++            exit_code.map_or("no code".into(), |c| c.to_string())
++        )),
++        _ => None,
++    };
++    let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunFinished { run_id, outcome, error }));
++}
++
++/// Convenience for callers that only have a workspace path.
++pub fn workspace_or_temp(raw: &str) -> PathBuf {
++    let path = PathBuf::from(raw);
++    if path.is_dir() {
++        path
++    } else {
++        std::env::temp_dir()
++    }
++}
 diff --git a/crates/agentkit-engine/src/harnesses/fake.rs b/crates/agentkit-engine/src/harnesses/fake.rs
 new file mode 100644
 index 0000000..1f39496
@@ -12106,6 +12708,252 @@ index 0000000..1f39496
 +            }));
 +        })
 +        .expect("spawn fake harness thread")
++}
+diff --git a/crates/agentkit-engine/src/harnesses/openai_compat.rs b/crates/agentkit-engine/src/harnesses/openai_compat.rs
+new file mode 100644
+index 0000000..0fe3ce5
+--- /dev/null
++++ b/crates/agentkit-engine/src/harnesses/openai_compat.rs
+@@ -0,0 +1,240 @@
++//! HTTP harness adapters: `openai-compat` and `freebuff`, both speaking the OpenAI
++//! `POST {base}/chat/completions` shape.
++//!
++//! `openai-compat` reads `AGENTKIT_OPENAI_BASE_URL` (default `https://api.openai.com/v1`) and
++//! `AGENTKIT_OPENAI_API_KEY`. `freebuff` talks to the local OpenAI-compatible wire at
++//! `http://127.0.0.1:4699/v1` (`AGENTKIT_FREEBUFF_URL` overrides) with `AGENTKIT_FREEBUFF_TOKEN`.
++
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::mpsc::Sender;
++use std::sync::Arc;
++use std::thread::{self, JoinHandle};
++use std::time::Duration;
++
++use serde_json::{json, Value};
++
++use super::{
++    AccountView, HarnessAdapter, HarnessContext, HarnessError, HarnessKind, LaunchSpec,
++    ProcessOutcome, ProbeResult, RunEventPart, RunRequest, RunSummary,
++};
++use crate::engine::state::{EngineEvent, RunOutcome};
++use crate::engine::ActorMsg;
++use crate::model::{RunEventStream, RunState};
++
++const HTTP_TIMEOUT: Duration = Duration::from_secs(180);
++
++fn env_nonempty(name: &str) -> Option<String> {
++    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
++}
++
++/// The OpenAI-compatible base URL for a harness kind.
++pub fn base_url(kind: HarnessKind) -> String {
++    match kind {
++        HarnessKind::Freebuff => env_nonempty("AGENTKIT_FREEBUFF_URL")
++            .unwrap_or_else(|| "http://127.0.0.1:4699/v1".to_string()),
++        _ => env_nonempty("AGENTKIT_OPENAI_BASE_URL")
++            .unwrap_or_else(|| "https://api.openai.com/v1".to_string()),
++    }
++}
++
++/// The bearer token for a harness kind, when one is configured.
++pub fn token(kind: HarnessKind) -> Option<String> {
++    match kind {
++        HarnessKind::Freebuff => env_nonempty("AGENTKIT_FREEBUFF_TOKEN"),
++        _ => env_nonempty("AGENTKIT_OPENAI_API_KEY"),
++    }
++}
++
++/// The model used when the chat row names none.
++pub fn default_model(kind: HarnessKind) -> &'static str {
++    match kind {
++        HarnessKind::Freebuff => "freebuff/deepseek-v4.1-flash",
++        _ => "gpt-4o-mini",
++    }
++}
++
++fn endpoint(base: &str) -> String {
++    format!("{}/chat/completions", base.trim_end_matches('/'))
++}
++
++fn request_body(model: &str, req: &RunRequest) -> Value {
++    json!({
++        "model": model,
++        "messages": [{ "role": "user", "content": req.prompt }],
++        "stream": false,
++    })
++}
++
++/// Pull the assistant text out of a chat-completions response body.
++fn completion_text(body: &Value) -> Option<String> {
++    let choice = body.get("choices").and_then(Value::as_array).and_then(|c| c.first())?;
++    let message = choice.get("message")?;
++    if let Some(text) = message.get("content").and_then(Value::as_str) {
++        return Some(text.to_string());
++    }
++    if let Some(parts) = message.get("content").and_then(Value::as_array) {
++        let joined: String = parts
++            .iter()
++            .filter_map(|part| part.get("text").and_then(Value::as_str))
++            .collect();
++        return Some(joined);
++    }
++    None
++}
++
++fn agent() -> ureq::Agent {
++    let config = ureq::Agent::config_builder()
++        .timeout_global(Some(HTTP_TIMEOUT))
++        .http_status_as_error(false)
++        .max_redirects(0)
++        .build();
++    ureq::Agent::new_with_config(config)
++}
++
++/// The `HarnessAdapter` for an OpenAI-compatible HTTP harness.
++pub struct OpenAiCompatAdapter {
++    kind: HarnessKind,
++}
++
++impl OpenAiCompatAdapter {
++    pub fn new(kind: HarnessKind) -> Self {
++        OpenAiCompatAdapter { kind }
++    }
++}
++
++impl HarnessAdapter for OpenAiCompatAdapter {
++    fn kind(&self) -> HarnessKind {
++        self.kind
++    }
++
++    fn probe(&self, _account: &AccountView, _ctx: &HarnessContext<'_>) -> ProbeResult {
++        let base = base_url(self.kind);
++        let has_token = token(self.kind).is_some();
++        if self.kind == HarnessKind::Freebuff && !has_token {
++            return ProbeResult {
++                available: false,
++                detail: format!("{base} (set AGENTKIT_FREEBUFF_TOKEN)"),
++            };
++        }
++        if self.kind == HarnessKind::OpenAiCompat && !has_token {
++            return ProbeResult {
++                available: false,
++                detail: format!("{base} (set AGENTKIT_OPENAI_API_KEY)"),
++            };
++        }
++        ProbeResult { available: true, detail: base }
++    }
++
++    fn prepare(
++        &self,
++        req: &RunRequest,
++        _account: &AccountView,
++        _ctx: &HarnessContext<'_>,
++    ) -> Result<LaunchSpec, HarnessError> {
++        let base = base_url(self.kind);
++        if token(self.kind).is_none() {
++            return Err(HarnessError::Auth(match self.kind {
++                HarnessKind::Freebuff => "freebuff needs AGENTKIT_FREEBUFF_TOKEN".into(),
++                _ => "openai-compat needs AGENTKIT_OPENAI_API_KEY".into(),
++            }));
++        }
++        let model = if req.model.is_empty() { default_model(self.kind).to_string() } else { req.model.clone() };
++        Ok(LaunchSpec {
++            program: endpoint(&base),
++            args: vec![model],
++            env: Vec::new(),
++            cwd: std::env::temp_dir(),
++            stdin_json: Some(request_body(&req.model, req).to_string().into_bytes()),
++            timeout_ms: Some(HTTP_TIMEOUT.as_millis() as u64),
++        })
++    }
++
++    fn parse_stdout(&self, line: &str) -> Vec<RunEventPart> {
++        vec![RunEventPart::Text { text: line.to_string() }]
++    }
++
++    fn parse_stderr(&self, line: &str) -> Vec<RunEventPart> {
++        vec![RunEventPart::Error { text: line.to_string() }]
++    }
++
++    fn finalize(&self, outcome: &ProcessOutcome) -> RunSummary {
++        let state = if outcome.stopped {
++            RunState::Stopped
++        } else if outcome.timed_out || outcome.error.is_some() {
++            RunState::Failed
++        } else if outcome.exit_code.unwrap_or(0) == 0 {
++            RunState::Completed
++        } else {
++            RunState::Failed
++        };
++        RunSummary { state, exit_code: outcome.exit_code, error: outcome.error.clone(), cost_usd: 0.0 }
++    }
++}
++
++/// Spawn an HTTP run on its own thread: emits `RunStarted`, the completion text as one
++/// `RunOutput`, then `RunFinished`.
++pub fn spawn_run(
++    kind: HarnessKind,
++    req: RunRequest,
++    event_tx: Sender<ActorMsg>,
++    stop: Arc<AtomicBool>,
++) -> Result<JoinHandle<()>, HarnessError> {
++    let handle = thread::Builder::new()
++        .name(format!("agentkit-http-{}", req.run_id))
++        .spawn(move || run_http(kind, req, event_tx, stop))
++        .map_err(HarnessError::Io)?;
++    Ok(handle)
++}
++
++fn run_http(kind: HarnessKind, req: RunRequest, event_tx: Sender<ActorMsg>, stop: Arc<AtomicBool>) {
++    let run_id = req.run_id.clone();
++    let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunStarted { run_id: run_id.clone() }));
++    if stop.load(Ordering::SeqCst) {
++        let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunFinished {
++            run_id,
++            outcome: RunOutcome::Stopped,
++            error: None,
++        }));
++        return;
++    }
++    let base = base_url(kind);
++    let model = if req.model.is_empty() { default_model(kind).to_string() } else { req.model.clone() };
++    let body = request_body(&model, &req).to_string();
++    let mut request = agent()
++        .post(endpoint(&base))
++        .header("content-type", "application/json");
++    if let Some(token) = token(kind) {
++        request = request.header("authorization", format!("Bearer {token}"));
++    }
++    let result = request.send(body.as_str());
++    let (outcome, error, text) = match result {
++        Ok(mut response) => {
++            let status = response.status().as_u16();
++            let raw = response.body_mut().read_to_string().unwrap_or_default();
++            if (200..300).contains(&status) {
++                match serde_json::from_str::<Value>(&raw) {
++                    Ok(parsed) => match completion_text(&parsed) {
++                        Some(text) => (RunOutcome::Completed, None, Some(text)),
++                        None => (RunOutcome::Failed, Some("the response carried no assistant text".to_string()), None),
++                    },
++                    Err(err) => (RunOutcome::Failed, Some(format!("invalid JSON from {base}: {err}")), None),
++                }
++            } else {
++                let tail: String = raw.chars().rev().take(300).collect::<String>().chars().rev().collect();
++                (RunOutcome::Failed, Some(format!("{base} returned {status}: {tail}")), None)
++            }
++        }
++        Err(err) => (RunOutcome::Failed, Some(format!("{base}: {err}")), None),
++    };
++    if let Some(text) = text {
++        if !stop.load(Ordering::SeqCst) {
++            let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunOutput {
++                run_id: run_id.clone(),
++                stream: RunEventStream::Stdout,
++                kind: "text".into(),
++                text,
++            }));
++        }
++    }
++    let _ = event_tx.send(ActorMsg::Event(EngineEvent::RunFinished { run_id, outcome, error }));
 +}
 diff --git a/crates/agentkit-engine/src/ids.rs b/crates/agentkit-engine/src/ids.rs
 new file mode 100644

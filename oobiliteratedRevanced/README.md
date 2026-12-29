@@ -101,12 +101,27 @@
   исправлены запросы `snapshot.rs` под фактическую схему (`agentkit_provider_holds`,
   `agentkit_browser_sites.site`, `agentkit_allowed_commands`), `HarnessProbe` в `model.rs`,
   импорт `query::latest_unresolved_handoff`, `ApprovalState::Approved`
-- [ ] P3 harness-адаптеры: в движке пока только `fake`; `custom-cli`, `openai-compat`,
-  `claude-code`, `codex`, `gemini`, `opencode`, `freebuff` завершают run ошибкой
-  «the … harness is not wired into the engine yet»
-- [ ] Интеграция `freebuff_wire` в sidecar/десктоп (старт по `OLLIECODE_FREEBUFF_WIRE`)
-- [ ] Multi Agents UI (`apps/desktop/src/surfaces/agentkit/*`)
-- [ ] Форковые фичи десктопа/брендинг/апдейтер (см. `recon/fork-report.md` §6)
+- [x] P3 harness-адаптеры: `harnesses/cli.rs` (`custom-cli` — `AGENTKIT_CUSTOM_CLI_PATH` +
+  `AGENTKIT_CUSTOM_CLI_ARGS`, промпт в stdin; `claude-code` — `claude -p`; `codex` —
+  `codex exec`; `gemini` — `gemini -p`; `opencode` — `opencode run`; исполняемый файл
+  ищется по `AGENTKIT_<KIND>_PATH`/`PATH`, аргументы массивом без shell, env whitelist +
+  `AGENTKIT_MCP_URL/TOKEN/PROFILE_DIR/THREAD_ID/RUN_ID`), `harnesses/openai_compat.rs`
+  (`openai-compat` — `AGENTKIT_OPENAI_BASE_URL`/`AGENTKIT_OPENAI_API_KEY`; `freebuff` —
+  `AGENTKIT_FREEBUFF_URL` (по умолчанию `http://127.0.0.1:4699/v1`) и
+  `AGENTKIT_FREEBUFF_TOKEN`, `POST {base}/chat/completions`, `ureq` с rustls),
+  `harnesses::launch` выбирает адаптер по `chat_threads.harness`; `engine_smoke` проверяет
+  `fake` (4 чанка), `custom-cli` (`/bin/cat` → reply «echo me through custom-cli») и
+  `freebuff` (стаб-эндпоинт → reply «stub freebuff reply»)
+- [x] `freebuff_wire` подключён к sidecar: `sidecar::start()` вызывает `start_freebuff_wire()`
+  (старт по `OLLIECODE_FREEBUFF_WIRE`, порт `OLLIECODE_FREEBUFF_WIRE_PORT`, CA
+  `OLLIECODE_FREEBUFF_WIRE_CA`), `sidecar::dispose()` останавливает; URL доступен через
+  `sidecar::freebuff_wire_url()`, при старте в лог пишется `freebuff wire listening on …`
+- [x] `build.sh` — сборка Revanced: `sync-plugins.sh` + `cargo build --locked -p
+  opencode-desktop --profile release-quick --offline` с `OPENCODE_RUNE_WINDOW_TITLE=oobliterated`
+  (форковое имя окна/продукта вместо «OpenCode (Rune)»)
+- [ ] Multi Agents UI в десктопе (`apps/desktop/src/surfaces/agentkit/*`): грид чатов/команд,
+  dock, «oobliterated Multi Agents» — самый большой оставшийся кусок
+- [ ] Форковый апдейтер/R2-фид на уровне десктопа (плагин `olliecode` уже умеет `r2-updates`)
 
 ## Запуск
 
@@ -120,13 +135,12 @@
 ## Сборка
 
 ```bash
-./sync-plugins.sh
-cd upstream/opencode-rune
-CARGO_TARGET_DIR=$PWD/../../target \
-GHOSTTY_VT_CACHE_DIR=$PWD/../../.cache/ghostty-vt \
-CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=8 RUSTUP_TOOLCHAIN=1.99.1 \
-  cargo build --locked -p opencode-desktop --profile release-quick --offline
+./build.sh        # sync-plugins.sh + cargo build --locked -p opencode-desktop --profile release-quick --offline
 ```
+
+`build.sh` выставляет `CARGO_TARGET_DIR=target`, `GHOSTTY_VT_CACHE_DIR=.cache/ghostty-vt`,
+`CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=8`, `RUSTUP_TOOLCHAIN=1.99.1` и
+`OPENCODE_RUNE_WINDOW_TITLE=oobliterated` (форковое имя окна; переопределяется env).
 
 `build.rs` апстрима (пропатчен) встраивает `plugins/olliecode/psbc/*.psbc` как есть
 (`contributions.txt`), а `plugins/oobdock/*.js` компилирует в `.psbc` штатным
