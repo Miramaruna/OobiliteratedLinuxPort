@@ -126,3 +126,45 @@ resolution. Findings for `init.js` (339 protos) / `views.js` (230 protos):
 - Preferences store: `Store.Value("preferences", { buttonStyle: "hairline", dockLayout: "split",
   externalTabMode: "auth-incognito", preferredBrowser: "default" })`, persisted as row
   `state(name='plugin.olliecode', key='preferences')` in `home/rune/data/rune-opencode/opencode.sqlite`.
+
+## Revanced: split dock bridge plugin `oobdock` (2026-12-29)
+
+- `plugins/oobdock/{plugin.toml,init.js}` — second built-in plugin next to `olliecode`
+  (contract 1.15, `defineWindow`). It claims the slots the fork's Rust desktop draws natively:
+  `split-dock` @ `new-session.composer.after` (order 10) and `home-dock` @ `home.main` (order 5).
+  The render is one `view.Memo("oob-<prefix>-dock", version, ...)` row: left group = Freebuff,
+  FreeCode, FreePi, Qoder buttons (status dot + "Sign in" when `/_olliecode/<id>` is not
+  connected, account count when `stackCount`/`accounts` > 1); right group = Shield (dot from
+  `/_olliecode/egress`), Auto JB (dot/On/Off from `/_olliecode/abliterated`), Updates.
+  Status is polled with `Server.RequestAsync("GET", ...)` in a `task.spawn` loop (15 s) and
+  only fires `changed.Fire()` when the serialised state changed. Every button calls
+  `Commands.Run("olliecode.<command>")`; the real command ids (from the `rune.dev` /
+  `plugins.contributions` state row) are `freebuff`, `freecode`, `freepi`, `qoder`, `shield`,
+  `rotate`, `reset`, `auto-jb`, `auto-jb-sync`, `auto-jb-edit`, `r2-updates`, `import-chats`,
+  `export-chats` — NOT the short dialog ids (`fb`, `fc`, ...) the plugin's strings list.
+  `--oobdock-selftest` (an `App.Arg`) runs `Commands.Run("olliecode.freebuff")` after 2 s and
+  logs the result, for verifying the command path headlessly.
+- `plugins/oobdock/init.js` is compiled to `.psbc` by the stock `embed_js_plugins` build step
+  (release profiles) — `js_builtins.rs` gets an `oobdock` record with `CONTRIBUTIONS = ["Slot"]`.
+- `sync-plugins.sh` copies `plugins/{olliecode,oobdock}` into `upstream/opencode-rune/plugins/`
+  (the build reads the copy under `apps/desktop/../../plugins`), so a patched psbc or a new
+  plugin only reaches the binary after syncing.
+- `patch-psbc-string.py FILE INDEX NEW_VALUE` — replaces one entry of a PSBC v3 delta string
+  table (varints re-encoded, FNV-1a over the payload after the 24-byte header rewritten).
+  Used to revert the earlier `dockLayout` default patch `"tray"` → `"split"` (string[223] of
+  `init.js.psbc`): with the bridge dock present the fork's default split layout is back and the
+  plugin's `bottom-tray` / `titlebar-controls` (tray-only) no longer draw.
+- Live check (niri + grim + a /dev/uinput virtual mouse, since `computer.screen` cannot read
+  this Wayland compositor's DMA-BUF stream): draft view shows the dock under the composer and
+  no bottom tray; the Freebuff button opens the fork's Freebuff dialog.
+
+## Revanced: `freebuff_wire` compiles in the desktop (2026-12-29)
+
+`apps/desktop/src/workspace/servers/sidecar/freebuff_wire/*` (port of the fork's local
+MITM proxy: own ECDSA P-256 CA, per-host leaf certs, device-key request signing, Freebuff/
+Codebuff prompt rewrite, retry/failover) is declared as `pub(crate) mod freebuff_wire;` in
+`sidecar/mod.rs`; `apps/desktop/Cargo.toml` adds `ring` (0.17, ring provider) and `rustls`
+(0.23). One borrow fix was needed in `accept_loop` (`mod.rs`): clone the `Arc<Ctx>` for the
+worker thread so the spawn-error branch can still bump `ctx.stats.errors`. The module builds
+into `opencode-desktop` but is not started anywhere yet (`WireConfig::from_env` /
+`FreebuffWire::start` are unused — wiring into the sidecar comes next).

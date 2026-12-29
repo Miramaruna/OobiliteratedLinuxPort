@@ -67,31 +67,70 @@
   `crates/opencode-plugin-runtime/src/theme.rs`
 - [x] Проверка в живом окне: нижний трей форка рисуется (Freebuff / FreeCode / FreePi / Qoder
   Sign in, щит, тумблер), страница настроек `oobliterated`, диалоги, команды и темы работают
-- [ ] `agentkit-engine` (Multi Agents), `freebuff_wire`, Multi Agents UI
+- [x] `plugins/oobdock` — bridge-плагин Revanced: рисует форковый **split-dock** под
+  композером (`new-session.composer.after`, слот `split-dock`) и на домашнем экране
+  (`home.main`, слот `home-dock`): слева Freebuff / FreeCode / FreePi / Qoder (точка
+  статуса и «Sign in» по ответам `/_olliecode/*`, число аккаунтов при стеке > 1), справа
+  Shield (по `/_olliecode/egress`), Auto JB (по `/_olliecode/abliterated`) и Updates;
+  клик вызывает форковую команду `olliecode.*` (`Commands.Run`), которая открывает
+  нужный диалог плагина `olliecode`
+- [x] `patch-psbc-string.py` — патч строки в string-таблице PSBC v3 с пересчётом FNV-1a;
+  дефолт `dockLayout` возвращён `"tray"` → `"split"` (форковый дефолт), поэтому нижний
+  трей больше не дублирует split-dock
+- [x] `sync-plugins.sh` — копирует `plugins/olliecode` и `plugins/oobdock` в дерево
+  апстрима (`upstream/opencode-rune/plugins/`), откуда их встраивает `build.rs`
+- [x] Проверка в живом окне: split-dock под композером рисуется (Freebuff / FreeCode /
+  FreePi / Qoder · Sign in | Shield · Auto JB Off · Updates), нижнего трея нет;
+  клик по Freebuff открывает форковый диалог Freebuff
+- [x] `freebuff_wire` — порт Rust-модуля локального MITM-прокси (`ring`/`rustls`, свой
+  ECDSA P-256 CA, per-host сертификаты, rewrite Freebuff/Codebuff, retry/failover):
+  `apps/desktop/src/workspace/servers/sidecar/freebuff_wire/*` компилируется в составе
+  десктопа (пока не стартует — интеграция в sidecar впереди)
+- [ ] `agentkit-engine` (Multi Agents): частично написан (`crates/agentkit-engine/src/`:
+  `db` v38 + миграции/бэкапы/ревизии, `engine/{state,runs,teams,tasks,notes,locks,
+  milestones,messages,snapshot,context}`, `harnesses`, `browser_bridge`, `model`, `paths`,
+  `ids`, `examples/db_smoke.rs`), не хватает `engine.rs` (актор `Engine`/`ActorMsg`),
+  `mcp.rs` (loopback JSON-RPC) и `mcp_tools.rs` — крейт пока не собирается
+- [ ] Интеграция `freebuff_wire` в sidecar/десктоп (старт по `OLLIECODE_FREEBUFF_WIRE`)
+- [ ] Multi Agents UI (`apps/desktop/src/surfaces/agentkit/*`)
 - [ ] Форковые фичи десктопа/брендинг/апдейтер (см. `recon/fork-report.md` §6)
-- [ ] Нативный split-dock под композером: в форке его рисует Rust-код десктопа
-  (`draft-split-dock`), а не плагин; в апстриме этого кода нет — нужен порт
 
 ## Запуск
 
 ```bash
-./run.sh          # десктоп Revanced (апстрим Rune + плагин olliecode) с форковым CLI
+./run.sh          # десктоп Revanced (апстрим Rune + плагины olliecode и oobdock) с форковым CLI
 ```
 
 `run.sh` кладёт `opencode-cli` (обёртка над `../linux-port/cli`) рядом с бинарём десктопа,
 выставляет `RUNE_DIRS_ROOT=home/rune` и `XDG_*` на `../linux-port/home/*`.
 
-## Почему в апстриме не видно «split»-дока
+## Сборка
 
-В форке `oobliterated.exe` основной UI (док под композером, `draft-split-dock`, кнопки
-аккаунтов, заголовок сайдбара) рисует **Rust-код форкового десктопа**, который читает
-`plugin.olliecode` preferences и дёргает `/_olliecode/*`. Плагин `olliecode` в форке
-регистрирует только:
+```bash
+./sync-plugins.sh
+cd upstream/opencode-rune
+CARGO_TARGET_DIR=$PWD/../../target \
+GHOSTTY_VT_CACHE_DIR=$PWD/../../.cache/ghostty-vt \
+CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=8 RUSTUP_TOOLCHAIN=1.99.1 \
+  cargo build --locked -p opencode-desktop --profile release-quick --offline
+```
+
+`build.rs` апстрима (пропатчен) встраивает `plugins/olliecode/psbc/*.psbc` как есть
+(`contributions.txt`), а `plugins/oobdock/*.js` компилирует в `.psbc` штатным
+компилятором psychoscript.
+
+## Как устроен split-dock
+
+В форке `oobliterated.exe` док под композером (`draft-split-dock`) рисует **Rust-код
+форкового десктопа**, который читает `plugin.olliecode` preferences и дёргает
+`/_olliecode/*`. Плагин `olliecode` в форке регистрирует только:
 - `titlebar-controls` (`sidebar.header`) — при `dockLayout === "tray"`;
 - `bottom-tray` (`window.bottom`) — при `dockLayout === "tray"`;
 - `sidebar-footer` (`sidebar.section`) — всегда;
 - `split-dock` и `home-dock` — заглушки `return null` (их рисует Rust форка);
 - страницу настроек `oobliterated`, 8 диалогов, поповер, 13 команд, 7 тем.
 
-Поэтому в Revanced дефолт `dockLayout` пропатчен на `"tray"` — тогда плагин сам рисует
-нижний трей и контролы в заголовке сайдбара.
+В апстриме слоты `new-session.composer.after` и `home.main` рисуются штатно, поэтому
+Revanced добавляет второй плагин `oobdock`, который занимает эти слоты и повторяет
+форковый док (те же группы кнопок и те же диалоги через команды `olliecode.*`).
+Дефолт `dockLayout` в `init.js.psbc` — форковый `"split"` (нижний трей выключен).

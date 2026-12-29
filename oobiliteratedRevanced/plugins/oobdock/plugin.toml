@@ -1,0 +1,7 @@
+#:schema ../plugin.schema.json
+id = "oobdock"
+name = "oobliterated Dock"
+version = "0.1.0"
+contract = "1.15"
+description = "Revanced: oobliterated's split dock under the draft composer and on the home screen (Freebuff, FreeCode, FreePi, Qoder, Network Shield, Auto JB, Updates)"
+entry = "init.js"
