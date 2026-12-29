@@ -279,3 +279,14 @@ window and product identity read `oobliterated` instead of `OpenCode (Rune)`.
   `sidebar-website-btn` (ojailbreaks → ojailbreaks.com), opened via `System.OpenExternal`.
 - Verified: build release-quick OK; `./run.sh --live --scene multi-agents --snap …` renders the
   surface with real engine replies (fake harness); tree contains all worker panes.
+
+## Revanced: plugin titlebar-controls no longer overflow the sidebar header (2026-12-29)
+
+The fork plugin `olliecode` registers its Auto JB / Network Shield pills as a `sidebar.header`
+slot (`titlebar-controls`). On this Linux desktop (niri, no native titlebar inset -> `row_h = 0`)
+upstream rendered that slot inside the 226 px sidebar header, where the 223 px plugin row
+overflowed over the session header / tab strip ("интерфейс поехал"). Fix:
+`apps/desktop/src/shell/view/sidebar.rs` no longer renders `sidebar_header_slots` in the sidebar
+header; `shell/view/titlebar.rs::plugin_trailing` renders them in the titlebar trailing row
+(`titlebar-plugin-controls`) alongside `titlebar_items` in every titlebar branch (top tabs, side
+tabs, narrow), so they only appear where there is room for them.

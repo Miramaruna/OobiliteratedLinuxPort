@@ -640,7 +640,7 @@ index 4f9b6e1..1523da7 100644
  pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
      // Sync thread-local `ROWS_WRAP` / `COMPACT` before checking the cache so multi-window hits
 diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 868f853..8b9cda4 100644
+index 868f853..41cca15 100644
 --- a/apps/desktop/src/shell/view/sidebar.rs
 +++ b/apps/desktop/src/shell/view/sidebar.rs
 @@ -316,6 +316,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
@@ -659,7 +659,7 @@ index 868f853..8b9cda4 100644
          let nav_proto = s.settings.navigation_prototype();
          let proj_nav = s.project_navigation();
          let actions_inputs = (
-@@ -349,14 +351,14 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -349,17 +351,20 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
              opencode_i18n::locale().id(),
              session_view::scroller::device_scale().to_bits(),
              crate::keymap::overrides::version(),
@@ -675,8 +675,15 @@ index 868f853..8b9cda4 100644
 +                .children(actions(p, home, automations_open, agentkit_open, settings_open, nav_proto, proj_nav))
          })
      });
-     let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
-@@ -427,7 +429,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
+-    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
++    // `sidebar.header` slot contributions (the fork's `titlebar-controls`) are drawn in the
++    // titlebar (`shell/view/titlebar.rs::plugin_trailing`): the sidebar header is too narrow for
++    // them and they overflowed into the tab strip.
++    let header_slots: Vec<El> = Vec::new();
+     let has_native_header = chrome.sidebar_header();
+     let header_standalone = !has_native_header && !header_slots.is_empty();
+     let mut header_slots_iter = Some(header_slots);
+@@ -427,7 +432,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
  
  /// Home, Search sessions and New session; Customize trades Home for Settings at the end;
  /// Consolidated lists New session, Sessions and Settings (`titlebar.tsx`, #64668).
@@ -685,7 +692,7 @@ index 868f853..8b9cda4 100644
      let new = || action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
          .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
          .preserve_focus_on_press(true)
-@@ -459,20 +461,28 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+@@ -459,20 +464,28 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
              .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
              .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
      };
@@ -716,7 +723,7 @@ index 868f853..8b9cda4 100644
          out.push(new());
      }
 diff --git a/apps/desktop/src/shell/view/titlebar.rs b/apps/desktop/src/shell/view/titlebar.rs
-index 8e6f7f5..5f521bb 100644
+index 8e6f7f5..ebe1ec5 100644
 --- a/apps/desktop/src/shell/view/titlebar.rs
 +++ b/apps/desktop/src/shell/view/titlebar.rs
 @@ -23,6 +23,7 @@ pub(crate) const NAV_HOME: &str = "shell-nav-home";
@@ -727,7 +734,27 @@ index 8e6f7f5..5f521bb 100644
  
  /// Memoized narrow titlebar tabs trigger while the tabs drawer is closed, keyed on active tab
  /// identity/title/status/avatar, visible tab count, palette, readability, scale, touch, and locale.
-@@ -133,7 +134,7 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
+@@ -98,7 +99,7 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
+     // A narrow window's row holds one trigger for the tabs' drawer, `px-2` (`titlebar.tsx:755`),
+     // and the titlebar items' row 6 after it (`gap-1.5`).
+     if chrome.narrow {
+-        let items = crate::plugin_host::titlebar_items(s, p);
++        let items = plugin_trailing(s, p);
+         let trigger = narrow_tabs_trigger(s, p);
+         let mut built = bar.trailing_padding(if items.is_some() { 8.0 } else { 8.0 + 6.0 }).tabs(trigger);
+         if let Some(items) = items {
+@@ -127,13 +128,17 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
+         } else {
+             toggle_button(s, p, false, false)
+         };
+-        return Some(bar.leading(toggle).build(&crate::palette::kit(p)));
++        let mut built = bar.leading(toggle);
++        if let Some(items) = plugin_trailing(s, p) {
++            built = built.trailing(items);
++        }
++        return Some(built.build(&crate::palette::kit(p)));
+     }
+     // `-me-0.5`: the first tab's avatar 10 from Search, past the row's gap and the tab's own inset (#63108).
      // Consolidated navigation searches inline on Home (`titlebar.tsx`, #64668).
      let proto = s.settings.navigation_prototype();
      let search = (!proto).then(|| search_button(p));
@@ -736,7 +763,47 @@ index 8e6f7f5..5f521bb 100644
      let pinned_bar = super::sidebar::pinned_area::horizontal(s, p);
      // Under Settings › Group tabs each project's or server's tabs stand together, the tabs with
      // no project after them (`grouped.horizontal()`, `titlebar.tsx:922`), a 16 × 1 divider
-@@ -232,6 +233,14 @@ fn automations_button(s: &App, p: &Pal) -> El {
+@@ -168,11 +173,7 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
+         Some(pins) => bar.leading(pins),
+         None => bar,
+     };
+-    if let Some(items) = crate::plugin_host::titlebar_items(s, p) {
+-        let items = match ui_direction() {
+-            rune::Direction::Rtl => items.ml(12.0),
+-            _ => items.mr(12.0),
+-        };
++    if let Some(items) = plugin_trailing(s, p) {
+         bar = bar.trailing(items);
+     }
+     Some(bar.tabs(strip).build(&crate::palette::kit(p)))
+@@ -193,6 +194,26 @@ fn leading_pad(top: bool, caption_row: bool, lights: f32, zoom: f32) -> f32 {
+     }
+ }
+ 
++/// Plugin trailing items: `titlebar_items` plus the `sidebar.header` slot contributions
++/// (`titlebar-controls`: Auto JB / Network Shield pills). The fork's plugin registers those at
++/// `sidebar.header`, but its own desktop draws them in the titlebar; upstream's sidebar header is
++/// too narrow for them and they overflow into the tab strip, so they ride the titlebar here.
++fn plugin_trailing(s: &App, p: &Pal) -> Option<El> {
++    let items = crate::plugin_host::titlebar_items(s, p);
++    let slots = crate::plugin_host::sidebar_header_slots(s, p);
++    let controls = (!slots.is_empty()).then(|| {
++        row().key("titlebar-plugin-controls").gap(4.0).center_y().no_window_drag().children(slots)
++    });
++    if items.is_none() && controls.is_none() {
++        return None;
++    }
++    let row = row().key("titlebar-trailing").gap(4.0).center_y().children(items).children(controls);
++    Some(match ui_direction() {
++        rune::Direction::Rtl => row.ml(12.0),
++        _ => row.mr(12.0),
++    })
++}
++
+ /// A titlebar icon button (`IconButton` ghost-muted large, `!w-9`): 36 × 28, the hover wash,
+ /// a press brightening the icon to base ink, and the pressed wash with base ink while `pressed`.
+ fn nav_button(p: &Pal, key: &str, label: &str, glyph: &'static Icon, pressed: bool) -> El {
+@@ -232,6 +253,14 @@ fn automations_button(s: &App, p: &Pal) -> El {
          .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
  }
  
