@@ -250,3 +250,22 @@ Revanced добавляет второй плагин `oobdock`, который 
 - Headless-снимки: `--scene usage`, `--scene leaderboard`, `--scene news`
   (`build-artifacts/revanced-{usage,leaderboard,news}-headless.png`); live-проверка
   `--live --scene leaderboard --snap … --at 3` тянет реальную доску.
+
+## Skill Vault (456 встроенных скиллов)
+
+`apps/desktop/src/surfaces/skills/{mod.rs,view.rs}`, пункт сайдбара `sidebar-skills`, команда
+`skills.open` / `skills.new`, сцена `--scene skills`:
+
+- 456 скиллов из форкового vault (`oobliterated.exe`, расшифрованный ChaCha20-Poly1305 блоб
+  вытащен из памяти форка) лежат в `assets/oob-skills.json`: id, title, description, category и
+  полный `SKILL.md`. Жанры и счётчики совпадают с форком: Coding 125, UI Design 68, Web Design 48,
+  Reverse Eng 52, Research 47, Write 43, Files 35, Game 38.
+- Заголовок «Oobliterated Skill Vault», бейдж «Encrypted · Verified · 456 Skills», лаймовая
+  кнопка «+ New Custom Skill», вкладки Browse / Added / Custom, поиск, чипы жанров (в Added
+  пустые жанры скрываются), сетка карточек 3-в-ряд (иконка жанра, название, описание, звезда
+  «Favourite skill», Add / Added / Remove / Edit).
+- Детальная страница: «< Browse», иконка + название + «Version 1 · {жанр}», описание, панель с
+  `SKILL.md` и прокручиваемым телом скилла, кнопки Add/Remove (или Edit/Delete для кастомных).
+- Кастомные скиллы: редактор с названием и многострочными инструкциями, проверки как в форке
+  (минимум 2 буквы/цифры, ≤64 KiB, нельзя занять id встроенного скилла, дубликаты по имени).
+- Состояние (added, favourites, custom) — в `$XDG_DATA_HOME/oobliterated/skills.json`.

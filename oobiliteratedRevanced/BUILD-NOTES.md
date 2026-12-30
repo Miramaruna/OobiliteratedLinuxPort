@@ -333,3 +333,29 @@ composer in a session (`build-artifacts/revanced-session-dock.png`).
 - Verified: build release-quick EXIT:0; headless scenes render; live `--scene leaderboard
   --snap --at 3` shows the real board from leaderboard.ojailbreaks.com; live `--scene usage`
   reads the local agentkit.db without error.
+
+## Revanced: Skill Vault with all 456 fork skills (2026-12-30)
+
+The fork decrypts its embedded Skill Vault (`oobliterated::skill-vault-seal-v1::`, 456 skills,
+~0.24 MB ChaCha20-Poly1305) at startup; the decrypted `SKILL.md` bodies were extracted from the
+running `oobliterated.exe` under Wine (`/proc/<pid>/mem` scan for `---\nname: `, exact bodies cut
+at the end of the `## Deliverable Standard` / `## Deliverables` line) and written to
+`apps/desktop/assets/oob-skills.json` (456 entries, genre counts match the fork UI exactly).
+
+- `apps/desktop/src/surfaces/skills/mod.rs`: `SKILLS` slot, `Skill`, `Tab`, `Kind`, custom
+  editor state, add/remove/favourite/custom persistence in `$XDG_DATA_HOME/oobliterated/skills.json`,
+  fork validation messages, `SkillsFeature` (`skills.open`, `skills.new`), scene `skills`.
+- `apps/desktop/src/surfaces/skills/view.rs`: fork layout — `skills-panel` + `skills-header`,
+  `skills-scroll`, title/badge/lime `skills-new-custom-btn`, `skills-tabs` with counts,
+  `skills-search`, `skills-kinds` chips (Browse shows all genres, Added hides empty ones),
+  `skills-cards` 3-column grid (`skill-{id}`, `skill-open-{id}`, `skill-fav-{id}`,
+  `skill-add-{id}` / `skill-note-{id}` / `skill-remove-{id}` / `skill-edit-{id}`), detail view
+  (`skill-back`, `skill-detail-title-row`, `skill-body` with `SKILL.md` + `skills-body-scroll`)
+  and the inline custom skill editor (`custom-skill-title`, `custom-skill-body`,
+  `custom-skill-save`, `skill-cancel`).
+- Route `Route::Skills` wired through all exhaustive matches, sidebar entries `sidebar-skills`
+  (both sidebar implementations), region `skills-panel-region`.
+- Verified: build release-quick EXIT:0; `--scene skills --snap` renders 456 skills with exact
+  fork genre counts; headless script clicks open detail and Add → `skill-remove-detail`, custom
+  editor shows the fork validation error; artifacts `revanced-skills-headless.{png,json}`,
+  `revanced-skills-detail.png`.
