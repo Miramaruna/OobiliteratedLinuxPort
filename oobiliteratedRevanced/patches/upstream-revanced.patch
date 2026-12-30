@@ -562,6 +562,54 @@ index 7fb4fe5..70c43db 100644
          }
      }
  
+diff --git a/apps/desktop/src/shell/view/composer/dock.rs b/apps/desktop/src/shell/view/composer/dock.rs
+index 3ed8bec..9b3f38a 100644
+--- a/apps/desktop/src/shell/view/composer/dock.rs
++++ b/apps/desktop/src/shell/view/composer/dock.rs
+@@ -434,6 +434,7 @@ pub(in crate::shell::view) fn composer_dock_hash(
+         pill_tip_ver,
+         (is_child, missing, free_limited, session_chrome, queue_key, body_hash),
+         (crate::go_limit::dock_stamp(s), pending_stamp, selected_badge),
++        crate::plugin_host::ui::slots::slot_surfaces_version(s, opencode_plugin_spec::SlotName::NewSessionComposerAfter),
+     );
+     let mut h = DefaultHasher::new();
+     inputs.hash(&mut h);
+@@ -536,6 +537,18 @@ pub(in crate::shell::view) fn composer_dock_with(
+                         )
+                 })
+             };
++            // Revanced: the fork's split dock (Freebuff/FreeCode/FreePi/Qoder · Shield/Auto JB/
++            // Updates) is registered on `new-session.composer.after`, which only the draft page
++            // renders. Keep it under the composer in a live session too, so sending a message
++            // does not hide the Shield / Auto JB / Updates row.
++            let after = if matches!(rune::Tracked::untracked(&s.route), Route::Session { .. })
++                && !missing
++                && !free_limited
++            {
++                crate::plugin_host::draft_composer_after_slots(s, p)
++            } else {
++                Vec::new()
++            };
+             col()
+                 .key("composer-dock")
+                 .transition(Transition::none())
+@@ -546,6 +559,16 @@ pub(in crate::shell::view) fn composer_dock_with(
+                 .children(queue)
+                 .children(go_tray)
+                 .child(body)
++                .children((!after.is_empty()).then(|| {
++                    col()
++                        .key("plugin-session-composer-after")
++                        .transition(Transition::none())
++                        .w_full()
++                        .max_w(session_view::style::dock_w())
++                        .mt(12.0)
++                        .gap(8.0)
++                        .children(after)
++                }))
+         };
+         col().transition(Transition::none()).w_full().child(inner)
+     })
 diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
 index 52919d4..2e053d5 100644
 --- a/apps/desktop/src/shell/view/composer/touch.rs

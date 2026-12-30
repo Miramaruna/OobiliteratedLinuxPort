@@ -290,3 +290,25 @@ overflowed over the session header / tab strip ("интерфейс поехал
 header; `shell/view/titlebar.rs::plugin_trailing` renders them in the titlebar trailing row
 (`titlebar-plugin-controls`) alongside `titlebar_items` in every titlebar branch (top tabs, side
 tabs, narrow), so they only appear where there is room for them.
+
+## Revanced: split dock stays under the composer in a session (2026-12-30)
+
+After sending the first message the app moves from `Route::Draft` to `Route::Session`. The
+split dock (Freebuff / FreeCode / FreePi / Qoder + Shield / Auto JB / Updates) is registered by
+`oobdock` on the `new-session.composer.after` slot, which upstream only renders in
+`shell/view/draft.rs`, so the row disappeared in a session (and on Linux/niri there is no
+native titlebar to show the fork's `titlebar-controls` pills either). Fix in
+`apps/desktop/src/shell/view/composer/dock.rs`:
+
+- `composer_dock_hash` now hashes
+  `plugin_host::ui::slots::slot_surfaces_version(s, SlotName::NewSessionComposerAfter)` so
+  plugin status updates (`changed.Fire()` from the 15 s `/_olliecode/*` poll) invalidate the
+  dock region.
+- `composer_dock_with` calls `draft_composer_after_slots(s, p)` for `Route::Session` when the
+  location is not missing and not free-limited, and renders it under `composer-body` as
+  `col().key("plugin-session-composer-after").w_full().max_w(session_view::style::dock_w()).mt(12.0).gap(8.0)`.
+
+Verified: headless `./run.sh --live --scene session --snap` shows `plugin-session-composer-after`
+with `oob-split-dock-left/right`; live launch (`./run.sh --live --scene session`, grim) shows
+Freebuff / FreeCode / FreePi / Qoder · Sign in and Shield / Auto JB Off / Updates under the
+composer in a session (`build-artifacts/revanced-session-dock.png`).

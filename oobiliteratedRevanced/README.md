@@ -82,6 +82,12 @@
 - [x] Проверка в живом окне: split-dock под композером рисуется (Freebuff / FreeCode /
   FreePi / Qoder · Sign in | Shield · Auto JB Off · Updates), нижнего трея нет;
   клик по Freebuff открывает форковый диалог Freebuff
+- [x] Revanced: split-dock рисуется под композером и в открытой сессии, не только на
+  черновике/главной (`shell/view/composer/dock.rs` рендерит слот
+  `new-session.composer.after` в `composer-dock` для `Route::Session`, версия слота
+  входит в `composer_dock_hash`) — после отправки сообщения строка Freebuff / FreeCode /
+  FreePi / Qoder · Shield / Auto JB / Updates остаётся на месте
+  (`build-artifacts/revanced-session-dock.png`, `revanced-session-dock-headless.png`)
 - [x] `freebuff_wire` — порт Rust-модуля локального MITM-прокси (`ring`/`rustls`, свой
   ECDSA P-256 CA, per-host сертификаты, rewrite Freebuff/Codebuff, retry/failover):
   `apps/desktop/src/workspace/servers/sidecar/freebuff_wire/*` компилируется в составе
@@ -213,3 +219,11 @@
 Revanced добавляет второй плагин `oobdock`, который занимает эти слоты и повторяет
 форковый док (те же группы кнопок и те же диалоги через команды `olliecode.*`).
 Дефолт `dockLayout` в `init.js.psbc` — форковый `"split"` (нижний трей выключен).
+
+Слот `new-session.composer.after` по имени относится к черновику, и апстрим вызывает его
+только в `draft.rs`. В форке на Windows кнопки Shield / Auto JB / Updates всегда видны ещё
+и в титлбаре (`titlebar-controls`), а на Linux с niri нативного титлбара нет — поэтому в
+сессии док пропадал. Revanced дополнительно рендерит содержимое
+`new-session.composer.after` под композером в `composer_dock_with` (для `Route::Session`,
+если локация не missing и не free-limit), с той же шириной `session_view::style::dock_w()`,
+что и композер.
