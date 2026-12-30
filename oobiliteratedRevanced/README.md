@@ -227,3 +227,26 @@ Revanced добавляет второй плагин `oobdock`, который 
 `new-session.composer.after` под композером в `composer_dock_with` (для `Route::Session`,
 если локация не missing и не free-limit), с той же шириной `session_view::style::dock_w()`,
 что и композер.
+
+## Usage, Leaderboard и What's new
+
+- **Usage** (`apps/desktop/src/surfaces/usage/`, пункт сайдбара `sidebar-usage`, команда
+  `usage.open`): агрегирует локальный журнал запусков Multi Agents (`agentkit_runs`:
+  `tokens = input + output`, `cached = cache_read_tokens`, `cost = cost_usd`) по локальным дням
+  и моделям — вкладки This week / This month / All time, You / Everyone, карточка Tokens +
+  Days used (+ cached), полосы Models, Activity (Current/Best streak и 26-недельная тепловая
+  карта) и Personal bests (Best day / Best week / Best month). В `agentkit-engine` добавлены
+  `Db::usage_rows()` / `EngineCommand::UsageRows` / `Engine::usage_rows()`.
+- **Leaderboard** (`sidebar-leaderboard`, команда `leaderboard.open`): тот же воркер, что у
+  форка — `https://leaderboard.ojailbreaks.com` (переопределяется `OOB_LEADERBOARD_URL`):
+  `GET /v1/board?period=day|week|month|all`, `POST /v1/join` (`{name}` → `{token}`, 409 —
+  «That name is taken.»), `PUT /v1/days` с `Authorization: Bearer <token>`, `DELETE /v1/me`.
+  Вкладки Today / This week / This month / All time, You / Everyone, форма Join/Leave, список
+  rank / name / days / tokens; токен хранится в `$XDG_DATA_HOME/oobliterated/leaderboard.json`.
+- **What's new** (`apps/desktop/src/shell/news.rs`, команда `news.open`): модалка с
+  форковым чейнджлогом (13 релизов `2027.2.21.47` … `2026-12-20`, `assets/oob-changelog.json`,
+  извлечён из `oobliterated.exe`), кнопка «What's new» в титлбаре (`titlebar-whats-new`) и в
+  футере сайдбара (`sidebar-whats-new-btn`, плагин `oobdock`).
+- Headless-снимки: `--scene usage`, `--scene leaderboard`, `--scene news`
+  (`build-artifacts/revanced-{usage,leaderboard,news}-headless.png`); live-проверка
+  `--live --scene leaderboard --snap … --at 3` тянет реальную доску.

@@ -80,6 +80,176 @@ index 9e5f4b6..391bfc9 100644
  rune = { workspace = true, features = ["accessibility", "avif", "bmp", "dbus", "gif", "icc", "ico", "jpeg", "keys-overlay", "metal-backend", "native-file-dialog", "png", "svg", "tooling", "webp", "x11"] }
  rune-mac.workspace = true
  rune-notify.workspace = true
+diff --git a/apps/desktop/assets/oob-changelog.json b/apps/desktop/assets/oob-changelog.json
+new file mode 100644
+index 0000000..4f7427d
+--- /dev/null
++++ b/apps/desktop/assets/oob-changelog.json
+@@ -0,0 +1,163 @@
++[
++  {
++    "id": "2027.2.21.47",
++    "date": "27 December 2026",
++    "title": "Automatic WARP WireProxy Failover, Usage Limit Recovery & Windows Updater Fix",
++    "items": [
++      {
++        "title": "Built-in WARP WireProxy Sidecar & Registration Cooldown Protection",
++        "text": "Added automatic failover to an isolated userspace wgcf + wireproxy tunnel with Cloudflare anycast endpoint hopping whenever the system WARP daemon is missing, stuck, or rate-limited, and guarded WARP re-registration against 429 cooldown loops."
++      },
++      {
++        "title": "Seamless Free Limit Fallback & Zero-Delay Proxy Recovery",
++        "text": "Tries all fresh WARP, WireProxy, Tor, and proxy exits first, then falls back cleanly to backup free inference if every exit hits OpenCode Free limits, while silencing noisy probe logs and empty-pool delays."
++      },
++      {
++        "title": "Windows Updater Access-Denied Fix",
++        "text": "Waits cleanly for transient Windows Defender/scanner locks during update folder staging instead of aborting with Access is denied."
++      }
++    ]
++  },
++  {
++    "id": "2027.2.21.46",
++    "date": "26 December 2026",
++    "title": "Oobliterated Skill Vault (456 skills), FreePi Bridge, FreeCode Fix & Voice-to-Prompt",
++    "items": [
++      {
++        "title": "Oobliterated Skill Vault — 456 encrypted skills, Custom Skills & Favourites",
++        "text": "Added 456 safety-audited skills across 8 genres (~0.24 MB ChaCha20-Poly1305 encrypted) with a Favourites category, clean empty-genre hiding in Added, inline Custom Skill authoring, and per-chat skill selection right from the composer."
++      },
++      {
++        "title": "New FreePi Bridge (freepi.ai) & Fixed FreeCode Bridge",
++        "text": "Added full FreePi bridge support (1-click browser sign-in, API key option, live model catalog, daily credit meter, multi-account stacking & Auto JB wire) and fixed FreeCode's desktop surface handshake plus backup-protected persistent login with proactive token keep-alive."
++      },
++      {
++        "title": "Voice-to-Prompt Dictation Fix",
++        "text": "Pressing Enter or clicking Send while speaking now finishes Whisper transcription and submits your prompt automatically, with quiet-mic gain normalization, 24-bit USB mic support, and clear error feedback."
++      },
++      {
++        "title": "Cleaner Navigation, Live Leaderboard & WARP Auto-Heal",
++        "text": "Merged unified search into Home with a titlebar search button, wired the live Leaderboard under Multi Agents, added 2-stage WARP auto-heal & auto-reset cooldowns, and cut update Worker traffic by 24x."
++      }
++    ]
++  },
++  {
++    "id": "2027.2.21.45",
++    "date": "24 December 2026",
++    "title": "Fix Windows post-update startup & console handle crash",
++    "items": [
++      {
++        "title": "Harden standard output & error handles on Windows",
++        "text": "Redirect null, invalid, detached, and read-only standard output/error handles to the Windows NUL sink so startup and updater logs never panic."
++      },
++      {
++        "title": "Preserve standard handles during sidecar console breaks",
++        "text": "Snapshot and restore PEB standard handles around Win32 console attach/detach calls when signaling sidecar processes, and replace panicking main-thread stderr writes with fallible writes."
++      }
++    ]
++  },
++  {
++    "id": "2027.2.21.44",
++    "date": "24 December 2026",
++    "title": "Reliable OpenCode usage reset, Turbo+Tor hardening & smooth background idle",
++    "items": [
++      { "title": "Turbo burnt-exit sync, reporting & pre-flight verification", "text": "Updated the Turbo feed client to openhop/4.1.0 with persistent local caching and spent-exit reporting on WARP and Tor, plus pre-flight OpenCode verification inside rotation so spent exits fail over before resuming chat." },
++      { "title": "Fixed built-in Tor consensus exit parsing & exclusion limits", "text": "Fixed GETINFO ns/all exit relay IPv4 parsing and raised ExcludeExitNodes capacity up to 2,000 exits across 2 parallel IsolateSOCKSAuth waves before NEWNYM." },
++      { "title": "Windows SegmentHeap & background animation throttling", "text": "Removed blocking global HeapCompact locks on Windows and paused decorative background animations when unfocused or under critical memory pressure." }
++    ]
++  },
++  {
++    "id": "2027.2.21.43",
++    "date": "23 December 2026",
++    "title": "Windows crash fix & multi-platform auto-updater",
++    "items": [
++      { "title": "Fixed sudden Windows desktop crashes (stdio panic)", "text": "Hardened standard output and error handle guarding on Windows so detaching a parent console or inheriting a closed handle can never trigger a main-thread panic and close the app mid-session." },
++      { "title": "Multi-platform auto-updater foundation", "text": "Extended the release updater manifest and verification flow to support Windows, macOS, and Linux side-by-side without interrupting existing Windows auto-updates." }
++    ]
++  },
++  {
++    "id": "2027.2.21.42",
++    "date": "23 December 2026",
++    "title": "Free models & WARP fixed, live Network Shield, Working timer & Whisper voice",
++    "items": [
++      { "title": "Fixed OpenCode Free 429 limit errors for all users", "text": "Resolved a tool-schema compatibility issue that caused OpenCode's gateway to reject free-tier requests with false rate-limit errors across all IPs, while keeping plain-English command summaries on permission cards." },
++      { "title": "Reliable WARP rotation, Verified Proxies & Built-in Tor", "text": "Restored full multi-hop Cloudflare WARP IPv6 rotation with automatic HTTP 200 verification on Switch IP Now and Reset Cooldowns, fixed background Verified Proxy discovery, and bundled portable Tor 0.4.9.15 as a zero-setup backup." },
++      { "title": "Live Network Shield status & cleaner modal layout", "text": "Network Shield now polls live WARP and proxy status automatically every few seconds without needing a manual click, and the modal layout was widened and re-padded so controls never clip into the footer." },
++      { "title": "Fixed stuck Working... 1s timer", "text": "Included the elapsed run timer in the timeline cache key and wake schedule so Working... 1s / 2s / 3s counters tick smoothly every second without tabbing out and back in." },
++      { "title": "Local Whisper neural voice dictation", "text": "Replaced legacy Windows Speech with native microphone capture and local Whisper neural transcription (auto-set up on first click, zero API key needed) for much higher accuracy and proper punctuation." }
++    ]
++  },
++  {
++    "id": "2027.2.21.41",
++    "date": "22 December 2026",
++    "title": "Usage reset fixes & What's New restored",
++    "items": [
++      { "title": "What's New button restored", "text": "Fixed a changelog format issue that hid the What's New button from the top-right header, and added an automated release check so every update ships with fresh release notes." },
++      { "title": "Reliable Usage Reset & cooldown clearing", "text": "Resetting cooldowns now clears burnt IPs, limit circuit-breakers, auto-resume caps, and wire identity in order, rotates your exit IP immediately with live feedback, and resumes stuck chats without double-rotating." },
++      { "title": "Compaction auto-resume & v2.6.7 client header", "text": "Sessions that hit a free or Go usage limit during compaction now heal and resume cleanly, and outbound OpenCode client headers now match upstream v2.6.7." }
++    ]
++  },
++  {
++    "id": "2027.2.21.40",
++    "date": "22 December 2026",
++    "title": "WARP priority order & trace probe hardening",
++    "items": [
++      { "title": "Cloudflare WARP prioritized first", "text": "Moved Cloudflare WARP ahead of proxy-pool in the default failover order and auto-migrated existing installs cleanly when no custom proxies are enabled." },
++      { "title": "Cleaner IPv4 & WARP trace probes", "text": "Restricted the IPv6 literal upgrade probe to Cloudflare WARP routes so IPv4-only proxies no longer error on IPv6 CONNECT probes, and updated the reset IP checker to probe through WARP first." }
++    ]
++  },
++  {
++    "id": "2027.2.21.39",
++    "date": "22 December 2026",
++    "title": "Reorderable Multi Agents sidebar & deep stability pass",
++    "items": [
++      { "title": "Drag-to-reorder Multi Agents sidebar", "text": "Drag teams and agents up or down in the left sidebar (both expanded and collapsed) with a live drop indicator and persistent saved order." },
++      { "title": "Desktop UI & session fixes", "text": "Fixed Turn Undo redraws, folder + button creating chats in the right project, deleting archived/closed chats, header/right-panel overlap, and Rename keeping custom titles on Cancel." },
++      { "title": "Multi Agents engine stability", "text": "Eliminated duplicate/truncated thinking blocks, closed per-turn SSE sockets cleanly, wired Freebuff permissions & 35m queue wait, and fixed Auto JB & retry attachment preservation." },
++      { "title": "Wires, bridges & egress hardening", "text": "Fixed built-in wire RSA/ECDSA CA mismatch, FreeCode/Freebuff SSE stream hangs, Cloudflare Worker Freebuff relay, egress state merge, SSH spawn guards, and SQLite chat import fault tolerance." }
++    ]
++  },
++  {
++    "id": "2027.2.21.38",
++    "date": "22 December 2026",
++    "title": "Instant chat delete & smoother WARP rotation",
++    "items": [
++      { "title": "Instant session delete", "text": "Confirming Delete now removes the chat from the sidebar and closes its tab immediately instead of stalling 8 seconds behind an Undo toast, and cancels cleanly without unpinning." },
++      { "title": "No more concurrent WARP storms", "text": "Parallel requests share an active rotation instead of killing each other's tunnels with ECONNRESET loops, and WARP demotes cleanly before hitting global limit backoff." },
++      { "title": "Zero socket listener leaks", "text": "Fixed the local proxy bridge attaching duplicate idle-timeout listeners on streaming responses." }
++    ]
++  },
++  {
++    "id": "2027.2.21.37",
++    "date": "22 December 2026",
++    "title": "UI redesign, permission modes & WARP IPv6",
++    "items": [
++      { "title": "Permission modes & Undo", "text": "Choose Auto, Manual, Accept edits, or Bypass in the + menu, undo file changes in git repos, and ask side questions with /btw." },
++      { "title": "Smarter Multi Agents", "text": "Agents follow the Orchestrator cleanly, avoid repeating messages on long chats, and pick up where cut-off turns stopped." },
++      { "title": "Rock-solid WARP & proxy rotation", "text": "Locked onto Cloudflare WARP's rotating IPv6 /64 pool, cleaned up dead free proxies automatically, and fixed response-header timeouts." },
++      { "title": "Import & export chats", "text": "Pull in previous OpenCode or olliEcode chats and export portable .json backups from Settings > oobliterated." }
++    ]
++  },
++  {
++    "id": "2026-12-22",
++    "date": "22 December 2026",
++    "title": "A cleaner look",
++    "items": [
++      { "title": "Tidier chats", "text": "Each step has an icon, and failures show in red. Long messages fold, and a list of changed files ends each reply." },
++      { "title": "Clearer questions", "text": "Everything an agent asks is on one card, with room for your own answer." },
++      { "title": "Permission in plain words", "text": "You see exactly what would run, and what \"Always allow\" would cover." },
++      { "title": "Send now", "text": "Put a waiting message in straight away, without stopping the reply." },
++      { "title": "Multi Agents, tidied up", "text": "New Tasks, Agents, Browser and Settings tabs, and a slime for every agent." }
++    ]
++  },
++  {
++    "id": "2026-12-20",
++    "date": "20 December 2026",
++    "title": "Teams",
++    "items": [
++      { "title": "A team for each project", "text": "Agents in one team can't see or message agents in another." },
++      { "title": "Multi Agents opens faster", "text": "The window no longer freezes while it starts." },
++      { "title": "Closing the app stops it", "text": "Turn on \"Keep running in the background\" in Settings if you want it to carry on." }
++    ]
++  }
++]
+\ No newline at end of file
 diff --git a/apps/desktop/assets/theme.json b/apps/desktop/assets/theme.json
 index 5e3819a..5af8b2a 100644
 --- a/apps/desktop/assets/theme.json
@@ -226,7 +396,7 @@ index b436857..b05d826 100644
          for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
              let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
 diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
-index 57b6aa1..7fc2598 100644
+index 57b6aa1..c7c8724 100644
 --- a/apps/desktop/src/app.rs
 +++ b/apps/desktop/src/app.rs
 @@ -494,7 +494,7 @@ impl App {
@@ -234,7 +404,7 @@ index 57b6aa1..7fc2598 100644
                      Route::Session { server, .. } => server.is_sidecar(),
                      Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && t.server.is_sidecar()),
 -                    Route::Home | Route::Automations => false,
-+                    Route::Home | Route::Automations | Route::MultiAgents => false,
++                    Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => false,
                  };
                  if on_sidecar {
                      *self.route = Route::Home;
@@ -243,7 +413,7 @@ index 57b6aa1..7fc2598 100644
                  Route::Session { id, .. } => self.session(id).map(|s| s.directory.clone()),
                  Route::Draft(_) => Some(self.draft_dir().to_owned()),
 -                Route::Home | Route::Automations => None,
-+                Route::Home | Route::Automations | Route::MultiAgents => None,
++                Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => None,
              }
          };
          let dir = start_location::resolve(self, here);
@@ -318,19 +488,28 @@ index 6cb44e9..636514d 100644
  
  /// Evaluates startup eligibility once `view::splash::SPLASH` has settled into `Revealed`.
 diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
-index ecf3bdd..0223af2 100644
+index ecf3bdd..651f663 100644
 --- a/apps/desktop/src/kernel.rs
 +++ b/apps/desktop/src/kernel.rs
-@@ -224,6 +224,7 @@ pub fn build() -> Kernel<App> {
+@@ -224,6 +224,8 @@ pub fn build() -> Kernel<App> {
      b.add_escape_bands(crate::overlays::escape_band::ALL);
      register_core_systems(&mut b);
      b.with_feature(&crate::diag_viewer::CaptureViewerFeature);
 +    b.with_feature(&crate::surfaces::agentkit::AgentkitFeature);
++    b.with_feature(&crate::surfaces::usage::UsageFeature);
      b.with_feature(&crate::surfaces::automations::AutomationsFeature);
      b.with_feature(&crate::surfaces::egg::EggFeature);
      #[cfg(feature = "office")]
+@@ -263,6 +265,7 @@ pub fn build() -> Kernel<App> {
+     b.with_feature(&crate::background_notice::BackgroundNoticeFeature);
+     #[cfg(not(target_arch = "wasm32"))]
+     b.with_feature(&crate::sunset::SunsetFeature);
++    b.with_feature(&crate::shell::news::NewsFeature);
+     b.with_feature(&crate::subagents::SubagentsFeature);
+     b.with_feature(&crate::switcher::SwitcherFeature);
+     b.with_feature(&crate::surfaces::terminal::TerminalSurfaceFeature);
 diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
-index 70fe717..cca0c15 100644
+index 70fe717..50e5e89 100644
 --- a/apps/desktop/src/plugin_host/bridge/servers.rs
 +++ b/apps/desktop/src/plugin_host/bridge/servers.rs
 @@ -598,7 +598,7 @@ pub fn cover(app: &App, p: &crate::palette::Pal) -> Option<rune::El> {
@@ -338,12 +517,12 @@ index 70fe717..cca0c15 100644
          crate::Route::Session { server, id } => (server.clone(), format!("{}:{id}", server.as_str())),
          crate::Route::Draft(id) => (app.tabs.iter().find(|t| t.id == *id)?.server.clone(), id.clone()),
 -        crate::Route::Home | crate::Route::Automations => return None,
-+        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => return None,
++        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents | crate::Route::Usage | crate::Route::Leaderboard => return None,
      };
      let c = all(app).into_iter().find(|c| !c.by_address() && c.key == server.as_str() && c.rec.state != ServerState::Ready)?;
      crate::plugin_host::surfaces::server_cover(app, p, &c.key, &c.rec, &tab)
 diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
-index 57d7f24..cdb45b7 100644
+index 57d7f24..c9eda3f 100644
 --- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
 +++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
 @@ -37,7 +37,7 @@ pub(in super::super) fn route_on_non_ready_server_cover(app: &App, id: &str, rec
@@ -351,12 +530,12 @@ index 57d7f24..cdb45b7 100644
              rune::Tracked::untracked(&app.tabs).iter().find(|t| t.id == *tab_id).map(|t| t.server.as_str())
          }
 -        crate::Route::Home | crate::Route::Automations => None,
-+        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => None,
++        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents | crate::Route::Usage | crate::Route::Leaderboard => None,
      };
      let Some((owner, server_id)) = server_key.and_then(|k| k.split_once(':')) else {
          return false;
 diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
-index 7f31365..baf3461 100644
+index 7f31365..428dd47 100644
 --- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
 +++ b/apps/desktop/src/plugin_host/runtime/dormant_sweep/mod.rs
 @@ -357,7 +357,7 @@ fn shown_in_window(app: &App, i: usize, id: &str, record: &Record) -> bool {
@@ -364,12 +543,12 @@ index 7f31365..baf3461 100644
      }
      match rune::Tracked::untracked(&app.route) {
 -        crate::Route::Home | crate::Route::Automations => slots.iter().any(|e| slot_at(e) == Some("home.main")),
-+        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => slots.iter().any(|e| slot_at(e) == Some("home.main")),
++        crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents | crate::Route::Usage | crate::Route::Leaderboard => slots.iter().any(|e| slot_at(e) == Some("home.main")),
          crate::Route::Draft(_) => slots.iter().any(|e| slot_at(e) == Some("new-session.composer.after")),
          crate::Route::Session { id: session, .. } => {
              // `code_block_actions` buttons render statically from recorded contributions
 diff --git a/apps/desktop/src/plugin_host/ui/slots.rs b/apps/desktop/src/plugin_host/ui/slots.rs
-index 1434b5b..80f5190 100644
+index 1434b5b..19ebe79 100644
 --- a/apps/desktop/src/plugin_host/ui/slots.rs
 +++ b/apps/desktop/src/plugin_host/ui/slots.rs
 @@ -209,7 +209,7 @@ pub(super) fn active_context(app: &App) -> (&str, Option<Cow<'_, str>>) {
@@ -377,12 +556,12 @@ index 1434b5b..80f5190 100644
              (server, (!dir.is_empty()).then_some(Cow::Owned(dir)))
          }
 -        Route::Home | Route::Automations => {
-+        Route::Home | Route::Automations | Route::MultiAgents => {
++        Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => {
              let server = crate::servers::runtime::active(app).as_str();
              let dir = app.home_selected().map(|p| Cow::Borrowed(p.directory.as_str()));
              (server, dir)
 diff --git a/apps/desktop/src/session/meta/flags.rs b/apps/desktop/src/session/meta/flags.rs
-index fae2bf9..e04a684 100644
+index fae2bf9..c34458a 100644
 --- a/apps/desktop/src/session/meta/flags.rs
 +++ b/apps/desktop/src/session/meta/flags.rs
 @@ -504,7 +504,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut rune::Tx) -> bool {
@@ -390,7 +569,7 @@ index fae2bf9..e04a684 100644
              (!d.is_empty()).then(|| Some(d.to_owned()))
          }
 -        Route::Home | Route::Automations => None,
-+        Route::Home | Route::Automations | Route::MultiAgents => None,
++        Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => None,
      };
      let event = match raw_dir {
          Some(raw_dir) => Event::Ensure { server, raw_dir },
@@ -407,8 +586,22 @@ index 343421c..f695ebd 100644
          })
          .describe(opencode_i18n::key!("rune.command.feedback.description"))
          .slash("feedback"),
+diff --git a/apps/desktop/src/shell/commands/order.rs b/apps/desktop/src/shell/commands/order.rs
+index 8f467b9..3b4fb3b 100644
+--- a/apps/desktop/src/shell/commands/order.rs
++++ b/apps/desktop/src/shell/commands/order.rs
+@@ -26,6 +26,9 @@ pub const CONTEXT_ADD_SELECTION: u16 = 10;
+ pub const NEW: u16 = 20;
+ pub const HOME: u16 = 30;
+ pub const AUTOMATIONS: u16 = 35;
++pub const USAGE: u16 = 36;
++pub const LEADERBOARD: u16 = 37;
++pub const NEWS: u16 = 38;
+ pub const BACK: u16 = 40;
+ pub const FORWARD: u16 = 50;
+ pub const AUTO_ACCEPT: u16 = 60;
 diff --git a/apps/desktop/src/shell/commands/type_to_compose.rs b/apps/desktop/src/shell/commands/type_to_compose.rs
-index 51162cc..440b306 100644
+index 51162cc..5cb5d68 100644
 --- a/apps/desktop/src/shell/commands/type_to_compose.rs
 +++ b/apps/desktop/src/shell/commands/type_to_compose.rs
 @@ -316,7 +316,7 @@ impl App {
@@ -416,12 +609,12 @@ index 51162cc..440b306 100644
                      && crate::session_state::view(self, id) == crate::session_state::View::Session
              }
 -            crate::Route::Home | crate::Route::Automations => false,
-+            crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => false,
++            crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents | crate::Route::Usage | crate::Route::Leaderboard => false,
          }
      }
  
 diff --git a/apps/desktop/src/shell/menus/add_menu.rs b/apps/desktop/src/shell/menus/add_menu.rs
-index d0c602c..7767c9b 100644
+index d0c602c..fe81b10 100644
 --- a/apps/desktop/src/shell/menus/add_menu.rs
 +++ b/apps/desktop/src/shell/menus/add_menu.rs
 @@ -219,7 +219,7 @@ impl App {
@@ -429,7 +622,7 @@ index d0c602c..7767c9b 100644
              Route::Draft(_) => true,
              Route::Session { id, .. } => self.session(id).is_none_or(|i| i.parent.is_none()),
 -            Route::Home | Route::Automations => false,
-+            Route::Home | Route::Automations | Route::MultiAgents => false,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => false,
          }
      }
  
@@ -459,51 +652,73 @@ index f51cc41..2cd0d4e 100644
          act_item(m, "Help/ExportLogs", t!("desktop.menu.exportLogs"), Act::ExportLogs),
          MenuItem::separator().menu("Help"),
          act_item(m, "Help/ShareFeedback", t!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL)),
+diff --git a/apps/desktop/src/shell/mod.rs b/apps/desktop/src/shell/mod.rs
+index f1eff44..f7328a3 100644
+--- a/apps/desktop/src/shell/mod.rs
++++ b/apps/desktop/src/shell/mod.rs
+@@ -8,6 +8,7 @@ pub mod memory_reclaim;
+ pub mod menus;
+ pub mod narrow;
+ pub mod nav;
++pub mod news;
+ pub mod navigation;
+ pub mod overlays;
+ pub mod panels;
 diff --git a/apps/desktop/src/shell/nav/route.rs b/apps/desktop/src/shell/nav/route.rs
-index 4dd354d..ac028ae 100644
+index 4dd354d..59ced10 100644
 --- a/apps/desktop/src/shell/nav/route.rs
 +++ b/apps/desktop/src/shell/nav/route.rs
-@@ -36,6 +36,8 @@ pub enum Route {
+@@ -36,6 +36,12 @@ pub enum Route {
      Home,
      /// Automations screen (`/automations`, opencode#66393).
      Automations,
 +    /// oobliterated Multi Agents (AgentKit) screen.
 +    MultiAgents,
++    /// oobliterated Usage screen.
++    Usage,
++    /// oobliterated Leaderboard screen.
++    Leaderboard,
      /// Session `id` on `server`. The window works against `server` while it shows it
      /// (`servers::runtime`'s checkout).
      Session { server: ServerKey, id: String },
-@@ -63,7 +65,7 @@ impl Route {
+@@ -63,7 +69,7 @@ impl Route {
      pub fn server(&self) -> Option<&ServerKey> {
          match self {
              Route::Session { server, .. } => Some(server),
 -            Route::Home | Route::Automations | Route::Draft(_) => None,
-+            Route::Home | Route::Automations | Route::MultiAgents | Route::Draft(_) => None,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard | Route::Usage | Route::Leaderboard | Route::Draft(_) => None,
          }
      }
  }
 diff --git a/apps/desktop/src/shell/navigation/list.rs b/apps/desktop/src/shell/navigation/list.rs
-index 776607a..c8dbf0d 100644
+index 776607a..ca597c7 100644
 --- a/apps/desktop/src/shell/navigation/list.rs
 +++ b/apps/desktop/src/shell/navigation/list.rs
-@@ -313,6 +313,8 @@ pub fn view(s: &App, p: &Pal) -> El {
+@@ -313,6 +313,12 @@ pub fn view(s: &App, p: &Pal) -> El {
      // Under New navigation Sessions mode, Home hosts inline search (`homeSearch`, `opencode#67795`).
      let home = action_btn(p, "nav-home", home_glyph, t!("navigation.allSessions"), home_active);
      let automations = action_btn(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
 +    let agentkit_active = *s.route == Route::MultiAgents && !s.settings_open();
 +    let agentkit = action_btn(p, "sidebar-multi-agents", &ic::CUBE, "Multi Agents", agentkit_active);
++    let usage_active = *s.route == Route::Usage && !s.settings_open();
++    let usage = action_btn(p, "sidebar-usage", &ic::WINDOW_ANALYTICS, "Usage", usage_active);
++    let leaderboard_active = *s.route == Route::Leaderboard && !s.settings_open();
++    let leaderboard = action_btn(p, "sidebar-leaderboard", &crate::surfaces::usage::TROPHY, "Leaderboard", leaderboard_active);
      let settings_btn = action_btn(p, "nav-settings", &ic::SETTINGS_GEAR, t!("sidebar.settings"), s.settings_open());
      let actions = col()
          .key("nav-sessions-actions")
-@@ -323,6 +325,7 @@ pub fn view(s: &App, p: &Pal) -> El {
+@@ -323,6 +329,9 @@ pub fn view(s: &App, p: &Pal) -> El {
              s.toggle_home(tx);
          }))
          .child(automations.on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx)))
 +        .child(agentkit.on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::agentkit::toggle(s, tx)))
++        .child(usage.on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::usage::toggle_usage(s, tx)))
++        .child(leaderboard.on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::usage::toggle_leaderboard(s, tx)))
          .child(settings_btn.on_press(|s: &mut App, tx: &mut Tx| s.toggle_settings(tx)));
  
      let bar = row().key("nav-sessions-bar").w_full().h(28.0).mt(10.0).mb(4.0).px(8.0).center_y().justify_between();
 diff --git a/apps/desktop/src/shell/navigation/source.rs b/apps/desktop/src/shell/navigation/source.rs
-index 95261a3..d1b0261 100644
+index 95261a3..2b8dbc4 100644
 --- a/apps/desktop/src/shell/navigation/source.rs
 +++ b/apps/desktop/src/shell/navigation/source.rs
 @@ -674,7 +674,7 @@ pub fn collect_input(s: &App) -> ViewInput {
@@ -511,24 +726,251 @@ index 95261a3..d1b0261 100644
                  Some(format!("draft:{id}"))
              }
 -            Route::Session { .. } | Route::Draft(_) | Route::Home | Route::Automations => None,
-+            Route::Session { .. } | Route::Draft(_) | Route::Home | Route::Automations | Route::MultiAgents => None,
++            Route::Session { .. } | Route::Draft(_) | Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard | Route::Usage | Route::Leaderboard | Route::Usage | Route::Leaderboard => None,
          }
      };
  
+diff --git a/apps/desktop/src/shell/news.rs b/apps/desktop/src/shell/news.rs
+new file mode 100644
+index 0000000..fdff5bf
+--- /dev/null
++++ b/apps/desktop/src/shell/news.rs
+@@ -0,0 +1,219 @@
++//! oobliterated "What's new" modal: the fork's bundled changelog (`oobliterated.exe`, 13 releases
++//! from 2026-12-20 to 2027.2.21.47), opened from the titlebar / sidebar footer / command palette.
++
++use opencode_kernel::{AppOverlays, CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
++use opencode_ui::dialog::DialogSize;
++use opencode_ui::palette::{Elevate as _, Pal};
++use opencode_ui::widgets::{self, DIALOG_CLOSE, Fit};
++use rune::{Cx, El, Key, KeyEvent, TextStyle, Tx, col, el, icon, row, rule, spacer, text};
++
++use crate::App;
++use crate::pickers::PickerHost as _;
++
++pub const OVERLAY_ID: &str = "dialog.oob_news";
++const CLOSE_BTN_KEY: &str = "oob-news-close";
++static CHANGELOG: &str = include_str!("../../assets/oob-changelog.json");
++
++const TITLE: TextStyle = TextStyle::new(18.0, 560.0).lh(24.0).tracking(-0.2);
++const VERSION: TextStyle = TextStyle::new(11.5, 530.0).lh(16.0).mono();
++const DATE: TextStyle = TextStyle::new(11.5, 440.0).lh(16.0);
++const RELEASE_TITLE: TextStyle = TextStyle::new(14.5, 560.0).lh(20.0).tracking(-0.1);
++const ITEM_TITLE: TextStyle = TextStyle::new(13.0, 540.0).lh(18.0);
++const BODY: TextStyle = TextStyle::new(12.5, 430.0).lh(19.0);
++
++#[derive(Default)]
++pub struct State {
++    pub open: bool,
++}
++
++pub(crate) static NEWS: Slot<State> = Slot::new();
++
++pub fn is_open(s: &App) -> bool {
++    s.kernel.slots.get(&NEWS).open
++}
++
++/// Open the What's new modal.
++pub fn open(s: &mut App, tx: &mut Tx) {
++    if is_open(s) {
++        return;
++    }
++    s.close_picker(false);
++    s.composer.focused = false;
++    s.kernel.slots.get_mut(&NEWS).open = true;
++    AppOverlays::on_overlay_opened(s, OVERLAY_ID, None);
++    tx.instant();
++}
++
++/// Dismiss the What's new modal (Escape, backdrop, close button, or the overlay stack).
++pub fn dismiss(s: &mut App, tx: &mut Tx) {
++    if !is_open(s) {
++        return;
++    }
++    s.kernel.slots.get_mut(&NEWS).open = false;
++    AppOverlays::on_overlay_closed(s, OVERLAY_ID);
++    if crate::auto_focus_composer(tx) && s.has_composer() && !s.settings_open() && !crate::background_notice::is_open(s) {
++        s.composer.focused = true;
++    }
++    tx.animated();
++}
++
++pub fn toggle(s: &mut App, tx: &mut Tx) {
++    if is_open(s) {
++        dismiss(s, tx);
++    } else {
++        open(s, tx);
++    }
++}
++
++fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
++    if !is_open(s) || s.fixture_run.stage.is_some() || crate::background_notice::is_open(s) {
++        return false;
++    }
++    if ev.key == Key::Escape {
++        dismiss(s, tx);
++        return true;
++    }
++    false
++}
++
++fn close_button(p: &Pal) -> El {
++    el().key(CLOSE_BTN_KEY)
++        .role("button")
++        .label_static("Close")
++        .help("Close")
++        .help_keys(["Esc"])
++        .size(28.0, 28.0)
++        .radius(6.0)
++        .center()
++        .hover(p.hover)
++        .press(p.pressed)
++        .on_press(|s: &mut App, tx: &mut Tx| dismiss(s, tx))
++        .child(icon(&DIALOG_CLOSE, 16.0).color(p.icon_muted))
++}
++
++fn header(p: &Pal, latest: &str) -> El {
++    row()
++        .key("oob-news-header")
++        .w_full()
++        .px(18.0)
++        .py(14.0)
++        .gap(8.0)
++        .center_y()
++        .child(text("What's new").font(TITLE).color(p.text))
++        .children((!latest.is_empty()).then(|| {
++            row()
++                .key("oob-news-version")
++                .h(20.0)
++                .px(6.0)
++                .center()
++                .radius(4.0)
++                .fill(p.layer2)
++                .box_shadow(Pal::ring_in(p.border))
++                .child(text(format!("v{latest}")).font(VERSION).color(p.muted))
++        }))
++        .child(spacer())
++        .child(close_button(p))
++}
++
++fn release_card(p: &Pal, release: &serde_json::Value) -> El {
++    let date = release.get("date").and_then(|v| v.as_str()).unwrap_or("");
++    let id = release.get("id").and_then(|v| v.as_str()).unwrap_or("");
++    let title = release.get("title").and_then(|v| v.as_str()).unwrap_or("");
++    let mut card = col()
++        .w_full()
++        .gap(8.0)
++        .child(
++            row()
++                .w_full()
++                .gap(8.0)
++                .center_y()
++                .children((!date.is_empty()).then(|| text(date.to_owned()).font(DATE).color(p.muted)))
++                .children((!id.is_empty()).then(|| text(format!("v{id}")).font(VERSION).color(p.faint))),
++        )
++        .children((!title.is_empty()).then(|| text(title.to_owned()).font(RELEASE_TITLE).color(p.text).wrap()));
++    if let Some(items) = release.get("items").and_then(|v| v.as_array()) {
++        for item in items {
++            let item_title = item.get("title").and_then(|v| v.as_str()).unwrap_or("");
++            let item_body = item.get("text").and_then(|v| v.as_str()).unwrap_or("");
++            card = card.child(
++                col()
++                    .w_full()
++                    .gap(2.0)
++                    .children((!item_title.is_empty()).then(|| text(item_title.to_owned()).font(ITEM_TITLE).color(p.text).wrap()))
++                    .children((!item_body.is_empty()).then(|| text(item_body.to_owned()).font(BODY).color(p.muted).wrap())),
++            );
++        }
++    }
++    card
++}
++
++fn view(s: &App, cx: &Cx<App>) -> Vec<El> {
++    if !is_open(s) || s.fixture_run.stage.is_some() || crate::background_notice::is_open(s) {
++        return Vec::new();
++    }
++    let p = &crate::palette::pal(s.dark(cx));
++    let releases: Vec<serde_json::Value> = serde_json::from_str(CHANGELOG).unwrap_or_default();
++    let latest = releases.first().and_then(|r| r.get("id")).and_then(|v| v.as_str()).unwrap_or("");
++    let mut content = col().key("oob-news-list").w_full().px(20.0).py(16.0).gap(18.0);
++    for (idx, release) in releases.iter().enumerate() {
++        if idx > 0 {
++            content = content.child(rule(0.5, p.border_muted));
++        }
++        content = content.child(release_card(p, release));
++    }
++    let scroll = session_view::scroller::scroller("oob-news-scroll")
++        .build::<App>(p, col().w_full().grow(1.0).min_h(0.0), content);
++    let inner = col()
++        .key("oob-news-inner")
++        .w_full()
++        .h_full()
++        .clip_rounded(12.0)
++        .child(header(p, latest))
++        .child(rule(0.5, p.border))
++        .child(scroll);
++    let card = col()
++        .key("oob-news-card")
++        .role("dialog")
++        .label_static("What's new")
++        .w_full()
++        .h_full()
++        .radius(12.0)
++        .fill(p.layer1)
++        .elevate(p.overlay)
++        .modal_tx(true, |s: &mut App, tx: &mut Tx| dismiss(s, tx))
++        .child(inner);
++    widgets::sized_modal("oob-news", p, DialogSize::Large, Fit::Fixed, widgets::dialog_window(cx, s.effective_zoom()), card)
++}
++
++/// Kernel feature: What's new overlay and the `news.open` command.
++pub struct NewsFeature;
++
++impl Feature<App> for NewsFeature {
++    fn id(&self) -> &'static str {
++        "feature.oob_news"
++    }
++
++    fn register(&self, builder: &mut KernelBuilder<App>) {
++        builder.register_slot(&NEWS);
++        builder.add_command(
++            CommandEntry::<App>::new("news.open", "What's new", crate::commands::order::NEWS, |s, tx| open(s, tx))
++                .section("view"),
++        );
++        builder.register_overlay(
++            OverlayRegistration::<App>::new(OVERLAY_ID)
++                .with_render(crate::overlays::layer::ELEVATED_DIALOG, |s, cx| view(s, cx))
++                .above(crate::sunset::OVERLAY_ID)
++                .with_key(key)
++                .with_dismiss(|s, tx| dismiss(s, tx)),
++        );
++    }
++}
++
++fn open_news_scene(s: &mut App) {
++    *s.route = crate::Route::Home;
++    s.kernel.slots.get_mut(&NEWS).open = true;
++}
++
++rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
++    ("news", open_news_scene),
++]);
 diff --git a/apps/desktop/src/shell/perf/export.rs b/apps/desktop/src/shell/perf/export.rs
-index 76fe723..31d1229 100644
+index 76fe723..41b5ebd 100644
 --- a/apps/desktop/src/shell/perf/export.rs
 +++ b/apps/desktop/src/shell/perf/export.rs
-@@ -175,6 +175,7 @@ fn build_meta(app: &App, slot: &WindowPerf) -> ExportMeta {
+@@ -175,6 +175,9 @@ fn build_meta(app: &App, slot: &WindowPerf) -> ExportMeta {
              Route::Draft(_) => "draft",
              Route::Session { .. } => "session",
              Route::Automations => "automations",
 +            Route::MultiAgents => "multi-agents",
++            Route::Usage => "usage",
++            Route::Leaderboard => "leaderboard",
          }
      };
      let window_kind = match app.window.kind {
 diff --git a/apps/desktop/src/shell/tab_hibernate/sweep.rs b/apps/desktop/src/shell/tab_hibernate/sweep.rs
-index 15e6e3d..f6dda7a 100644
+index 15e6e3d..ec5ed16 100644
 --- a/apps/desktop/src/shell/tab_hibernate/sweep.rs
 +++ b/apps/desktop/src/shell/tab_hibernate/sweep.rs
 @@ -39,7 +39,7 @@ fn warm_mru_tabs(
@@ -536,12 +978,12 @@ index 15e6e3d..f6dda7a 100644
      match &Tracked::untracked(&s.opening).as_ref()?.from {
          Route::Session { server, id } => Some((server.clone(), id.clone())),
 -        Route::Draft(_) | Route::Home | Route::Automations => None,
-+        Route::Draft(_) | Route::Home | Route::Automations | Route::MultiAgents => None,
++        Route::Draft(_) | Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard | Route::Usage | Route::Leaderboard => None,
      }
  }
  
 diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 7fb4fe5..70c43db 100644
+index 7fb4fe5..2f20b2e 100644
 --- a/apps/desktop/src/shell/tabs/actions.rs
 +++ b/apps/desktop/src/shell/tabs/actions.rs
 @@ -147,7 +147,7 @@ impl App {
@@ -549,7 +991,7 @@ index 7fb4fe5..70c43db 100644
              Route::Session { server, .. } => excluded(self, server),
              Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && !self.tab_visible(t)),
 -            Route::Home | Route::Automations => false,
-+            Route::Home | Route::Automations | Route::MultiAgents => false,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => false,
          };
          if hidden_route {
              let next = self
@@ -558,7 +1000,7 @@ index 7fb4fe5..70c43db 100644
                  self.tabs.iter().find(|t| t.id == root && !t.is_draft() && t.server == *server).map(Tab::uid)
              }
 -            Route::Home | Route::Automations => None,
-+            Route::Home | Route::Automations | Route::MultiAgents => None,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => None,
          }
      }
  
@@ -611,7 +1053,7 @@ index 3ed8bec..9b3f38a 100644
          col().transition(Transition::none()).w_full().child(inner)
      })
 diff --git a/apps/desktop/src/shell/view/composer/touch.rs b/apps/desktop/src/shell/view/composer/touch.rs
-index 52919d4..2e053d5 100644
+index 52919d4..cf73004 100644
 --- a/apps/desktop/src/shell/view/composer/touch.rs
 +++ b/apps/desktop/src/shell/view/composer/touch.rs
 @@ -20,7 +20,7 @@ pub(super) fn mounted(s: &App) -> bool {
@@ -619,7 +1061,7 @@ index 52919d4..2e053d5 100644
      }
      match &*s.route {
 -        Route::Home | Route::Automations => false,
-+        Route::Home | Route::Automations | Route::MultiAgents => false,
++        Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => false,
          Route::Draft(_) => true,
          Route::Session { id, .. } => (!s.narrow() || s.narrow_view() == crate::narrow::machine::CONVERSATION)
              && crate::session_state::view(s, id) == crate::session_state::View::Session
@@ -637,40 +1079,44 @@ index 68eae06..cf36052 100644
      if stacked {
          return col()
 diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index ad36301..b9d6d4f 100644
+index ad36301..b115aff 100644
 --- a/apps/desktop/src/shell/view/mod.rs
 +++ b/apps/desktop/src/shell/view/mod.rs
-@@ -47,7 +47,7 @@ mod window_slots;
+@@ -47,8 +47,8 @@ mod window_slots;
  pub(crate) use chrome::*;
  pub(crate) use palette_sync::{WindowPalette, sync_window_palette};
  use regions::{
 -    automations_region, draft_region, home_region, pin_to_main, project_servers_stamp,
-+    agentkit_region, automations_region, draft_region, home_region, pin_to_main, project_servers_stamp,
-     settings_region, shell_region_stamp, sidebar_region,
+-    settings_region, shell_region_stamp, sidebar_region,
++    agentkit_region, automations_region, draft_region, home_region, leaderboard_region, pin_to_main,
++    project_servers_stamp, settings_region, shell_region_stamp, sidebar_region, usage_region,
  };
  pub(crate) use settings_window::window_title as settings_window_title;
+ pub(crate) use tab_strip::tab_strip;
 @@ -437,7 +437,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
      let win_w = if s.side_mounted() { measured_w } else { 0.0 };
      let home_needs_panel = !s.settings_open() && *s.route == Route::Home && !s.project_navigation();
      let need_panel_sz = home_needs_panel
 -        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations))
-+        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations | Route::MultiAgents))
++        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard))
          || s.composer_ext.attach.drop.present();
      let panel_sz = if need_panel_sz {
          cx.layout_size("panel").map_or((0.0, 0.0), |[w, h]| (w, h))
-@@ -533,6 +533,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -533,6 +533,9 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
                  },
              ),
              Route::Automations => automations_region(s, p, [panel_sz.0, panel_sz.1]),
 +            Route::MultiAgents => agentkit_region(s, p, [panel_sz.0, panel_sz.1]),
++            Route::Usage => usage_region(s, p),
++            Route::Leaderboard => leaderboard_region(s, p),
              Route::Session { id, .. } => session_page(s, p, id),
              Route::Draft(_) => draft_region(s, p, panel_sz),
          } });
 diff --git a/apps/desktop/src/shell/view/regions.rs b/apps/desktop/src/shell/view/regions.rs
-index 4f9b6e1..1523da7 100644
+index 4f9b6e1..a78c65a 100644
 --- a/apps/desktop/src/shell/view/regions.rs
 +++ b/apps/desktop/src/shell/view/regions.rs
-@@ -102,6 +102,16 @@ pub(super) fn automations_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
+@@ -102,6 +102,36 @@ pub(super) fn automations_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
      rune::region_with("automations-panel", inputs, || crate::automations::view::page(s, p, panel_sz))
  }
  
@@ -684,35 +1130,59 @@ index 4f9b6e1..1523da7 100644
 +    rune::region_with("agentkit-panel-region", inputs, || crate::surfaces::agentkit::view::page(s, p, panel_sz))
 +}
 +
++/// Top-level `Route::Usage` cached region.
++pub(super) fn usage_region(s: &App, p: &Pal) -> El {
++    let inputs = (
++        shell_region_stamp(p),
++        s.kernel.slots.version(&crate::surfaces::usage::USAGE),
++        ["usage-scroll", "leaderboard-scroll"].map(|k| session_view::scroller::gutter(k) > 0.0),
++    );
++    rune::region_with("usage-panel-region", inputs, || crate::surfaces::usage::view::usage_page(s, p))
++}
++
++/// Top-level `Route::Leaderboard` cached region.
++pub(super) fn leaderboard_region(s: &App, p: &Pal) -> El {
++    let inputs = (
++        shell_region_stamp(p),
++        s.kernel.slots.version(&crate::surfaces::usage::USAGE),
++        ["usage-scroll", "leaderboard-scroll"].map(|k| session_view::scroller::gutter(k) > 0.0),
++    );
++    rune::region_with("leaderboard-panel-region", inputs, || crate::surfaces::usage::view::leaderboard_page(s, p))
++}
++
  /// Inline `Route::Settings` and popped-out Settings window cached region.
  pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
      // Sync thread-local `ROWS_WRAP` / `COMPACT` before checking the cache so multi-window hits
 diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 868f853..41cca15 100644
+index 868f853..9b90556 100644
 --- a/apps/desktop/src/shell/view/sidebar.rs
 +++ b/apps/desktop/src/shell/view/sidebar.rs
-@@ -316,6 +316,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
+@@ -316,6 +316,9 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
          (
              matches!(rune::Tracked::untracked(&s.route), Route::Home),
              matches!(rune::Tracked::untracked(&s.route), Route::Automations),
 +            matches!(rune::Tracked::untracked(&s.route), Route::MultiAgents),
++            matches!(rune::Tracked::untracked(&s.route), Route::Usage),
++            matches!(rune::Tracked::untracked(&s.route), Route::Leaderboard),
          ),
          // Native gutters are measured after layout, outside Tracked state. A list must
          // rebuild once when its scrollbar appears/disappears, even if its rows are unchanged.
-@@ -342,6 +343,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -342,6 +345,9 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
          let route = rune::Tracked::untracked(&s.route);
          let home = *route == Route::Home && !settings_open;
          let automations_open = *route == Route::Automations && !settings_open;
 +        let agentkit_open = *route == Route::MultiAgents && !settings_open;
++        let usage_open = *route == Route::Usage && !settings_open;
++        let leaderboard_open = *route == Route::Leaderboard && !settings_open;
          let nav_proto = s.settings.navigation_prototype();
          let proj_nav = s.project_navigation();
          let actions_inputs = (
-@@ -349,17 +351,20 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -349,17 +355,20 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
              opencode_i18n::locale().id(),
              session_view::scroller::device_scale().to_bits(),
              crate::keymap::overrides::version(),
 -            (home, automations_open, settings_open, nav_proto, proj_nav),
-+            (home, automations_open, agentkit_open, settings_open, nav_proto, proj_nav),
++            (home, automations_open, agentkit_open, usage_open, leaderboard_open, settings_open, nav_proto, proj_nav),
          );
          rune::region_with("sidebar-actions", actions_inputs, || {
              col()
@@ -720,7 +1190,7 @@ index 868f853..41cca15 100644
                  .w_full()
                  .gap(3.0)
 -                .children(actions(p, home, automations_open, settings_open, nav_proto, proj_nav))
-+                .children(actions(p, home, automations_open, agentkit_open, settings_open, nav_proto, proj_nav))
++                .children(actions(p, home, automations_open, agentkit_open, usage_open, leaderboard_open, settings_open, nav_proto, proj_nav))
          })
      });
 -    let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
@@ -731,16 +1201,16 @@ index 868f853..41cca15 100644
      let has_native_header = chrome.sidebar_header();
      let header_standalone = !has_native_header && !header_slots.is_empty();
      let mut header_slots_iter = Some(header_slots);
-@@ -427,7 +432,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
+@@ -427,7 +436,7 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
  
  /// Home, Search sessions and New session; Customize trades Home for Settings at the end;
  /// Consolidated lists New session, Sessions and Settings (`titlebar.tsx`, #64668).
 -fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav_proto: bool, proj_nav: bool) -> Vec<El> {
-+fn actions(p: &Pal, home: bool, automations_open: bool, agentkit_open: bool, settings_open: bool, nav_proto: bool, proj_nav: bool) -> Vec<El> {
++fn actions(p: &Pal, home: bool, automations_open: bool, agentkit_open: bool, usage_open: bool, leaderboard_open: bool, settings_open: bool, nav_proto: bool, proj_nav: bool) -> Vec<El> {
      let new = || action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
          .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
          .preserve_focus_on_press(true)
-@@ -459,20 +464,28 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+@@ -459,20 +468,42 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
              .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
              .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
      };
@@ -750,28 +1220,42 @@ index 868f853..41cca15 100644
 +            .matched(super::titlebar::NAV_AGENTKIT).matched_crop().motion(GLIDE)
 +            .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::agentkit::toggle(s, tx))
 +    };
-+    let mut out = Vec::with_capacity(5);
++    let usage = || {
++        action_row(p, "sidebar-usage", &ic::WINDOW_ANALYTICS, "Usage", vec![], usage_open)
++            .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::usage::toggle_usage(s, tx))
++    };
++    let leaderboard = || {
++        action_row(p, "sidebar-leaderboard", &crate::surfaces::usage::TROPHY, "Leaderboard", vec![], leaderboard_open)
++            .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::usage::toggle_leaderboard(s, tx))
++    };
++    let mut out = Vec::with_capacity(7);
      if nav_proto {
          out.push(new());
          out.push(home_row());
          out.push(automations());
 +        out.push(agentkit());
++        out.push(usage());
++        out.push(leaderboard());
          out.push(settings());
      } else if proj_nav {
          out.push(new());
          out.push(search());
          out.push(automations());
 +        out.push(agentkit());
++        out.push(usage());
++        out.push(leaderboard());
          out.push(settings());
      } else {
          out.push(home_row());
          out.push(search());
 +        out.push(agentkit());
++        out.push(usage());
++        out.push(leaderboard());
          out.push(automations());
          out.push(new());
      }
 diff --git a/apps/desktop/src/shell/view/titlebar.rs b/apps/desktop/src/shell/view/titlebar.rs
-index 8e6f7f5..ebe1ec5 100644
+index 8e6f7f5..53c50aa 100644
 --- a/apps/desktop/src/shell/view/titlebar.rs
 +++ b/apps/desktop/src/shell/view/titlebar.rs
 @@ -23,6 +23,7 @@ pub(crate) const NAV_HOME: &str = "shell-nav-home";
@@ -824,7 +1308,7 @@ index 8e6f7f5..ebe1ec5 100644
          bar = bar.trailing(items);
      }
      Some(bar.tabs(strip).build(&crate::palette::kit(p)))
-@@ -193,6 +194,26 @@ fn leading_pad(top: bool, caption_row: bool, lights: f32, zoom: f32) -> f32 {
+@@ -193,6 +194,39 @@ fn leading_pad(top: bool, caption_row: bool, lights: f32, zoom: f32) -> f32 {
      }
  }
  
@@ -838,10 +1322,23 @@ index 8e6f7f5..ebe1ec5 100644
 +    let controls = (!slots.is_empty()).then(|| {
 +        row().key("titlebar-plugin-controls").gap(4.0).center_y().no_window_drag().children(slots)
 +    });
-+    if items.is_none() && controls.is_none() {
-+        return None;
-+    }
-+    let row = row().key("titlebar-trailing").gap(4.0).center_y().children(items).children(controls);
++    let news = row()
++        .key("titlebar-whats-new")
++        .role("button")
++        .label("What's new")
++        .h(28.0)
++        .px(8.0)
++        .gap(4.0)
++        .radius(6.0)
++        .center_y()
++        .no_window_drag()
++        .hover(p.hover)
++        .press(p.pressed)
++        .hover_motion(INSTANT, INSTANT)
++        .on_press(|s: &mut App, tx: &mut Tx| crate::shell::news::toggle(s, tx))
++        .child(text("What's new").font(TextStyle::new(12.5, 500.0).lh(16.0)).color(p.success))
++        .child(icon(&ic::DOWNLOAD, 14.0).color(p.success));
++    let row = row().key("titlebar-trailing").gap(4.0).center_y().child(news).children(items).children(controls);
 +    Some(match ui_direction() {
 +        rune::Direction::Rtl => row.ml(12.0),
 +        _ => row.mr(12.0),
@@ -851,7 +1348,7 @@ index 8e6f7f5..ebe1ec5 100644
  /// A titlebar icon button (`IconButton` ghost-muted large, `!w-9`): 36 × 28, the hover wash,
  /// a press brightening the icon to base ink, and the pressed wash with base ink while `pressed`.
  fn nav_button(p: &Pal, key: &str, label: &str, glyph: &'static Icon, pressed: bool) -> El {
-@@ -232,6 +253,14 @@ fn automations_button(s: &App, p: &Pal) -> El {
+@@ -232,6 +266,14 @@ fn automations_button(s: &App, p: &Pal) -> El {
          .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
  }
  
@@ -867,7 +1364,7 @@ index 8e6f7f5..ebe1ec5 100644
      nav_button(p, "search", t!("command.session.search"), &ic::MAGNIFYING_GLASS, false)
          .help(t!("command.session.search")).help_keys(crate::keymap::Bind::SessionSearch.keycaps())
 diff --git a/apps/desktop/src/stories/scenes.rs b/apps/desktop/src/stories/scenes.rs
-index 742d4a7..9710921 100644
+index 742d4a7..2f176d3 100644
 --- a/apps/desktop/src/stories/scenes.rs
 +++ b/apps/desktop/src/stories/scenes.rs
 @@ -109,6 +109,8 @@ const ORDER: &[&str] = &[
@@ -879,7 +1376,7 @@ index 742d4a7..9710921 100644
      "settings",
      "settings-sidebar-closed",
      "question",
-@@ -189,6 +191,19 @@ rune_register::register!(SCENE_LIST: Scene = [
+@@ -189,6 +191,44 @@ rune_register::register!(SCENE_LIST: Scene = [
          *s.fixture_run.playback = [(5.6, "session.inbox.delivered".into(), next("steer")), (6.6, "session.inbox.delivered".into(), next("queue")), (7.6, "session.inbox.delivered".into(), next("queue"))].into();
      }),
      ("draft", |s| { s.open_draft_tab(); }),
@@ -896,39 +1393,68 @@ index 742d4a7..9710921 100644
 +        *s.sidebar_open = true;
 +        crate::surfaces::agentkit::seed_demo(s);
 +    }),
++    // oobliterated Usage and Leaderboard pages.
++    ("usage", |s| {
++        s.close_settings();
++        *s.route = crate::Route::Usage;
++        side_tabs(s);
++        *s.sidebar_open = true;
++        if !s.live() {
++            crate::surfaces::usage::seed_demo(s);
++        }
++        crate::surfaces::usage::open_usage(s, &mut rune::Tx::default());
++    }),
++    ("leaderboard", |s| {
++        s.close_settings();
++        *s.route = crate::Route::Leaderboard;
++        if !s.live() {
++            crate::surfaces::usage::seed_demo(s);
++        }
++        crate::surfaces::usage::seed_board_demo(s);
++        side_tabs(s);
++        *s.sidebar_open = true;
++        crate::surfaces::usage::open_leaderboard(s, &mut rune::Tx::default());
++        if s.live() {
++            crate::surfaces::usage::set_scope(s, crate::surfaces::usage::Scope::Everyone, &mut rune::Tx::default());
++        }
++    }),
      ("settings", |s| { open_settled(s); s.open_settings(); }),
      // The storybook (⌘⇧D)'s stories are scenes too, under their paths ("Timeline/Send"):
      // `--playground PATH [--variant NAME]` opens one with its motion playing (`stories/mod.rs`).
 diff --git a/apps/desktop/src/stories/shell/history.rs b/apps/desktop/src/stories/shell/history.rs
-index dbf8f14..2c59a3f 100644
+index dbf8f14..4e0baf6 100644
 --- a/apps/desktop/src/stories/shell/history.rs
 +++ b/apps/desktop/src/stories/shell/history.rs
-@@ -29,6 +29,7 @@ pub fn view(s: &App, p: &Pal) -> El {
+@@ -29,6 +29,9 @@ pub fn view(s: &App, p: &Pal) -> El {
          let name = match &place.route {
              Route::Home => "Home".to_owned(),
              Route::Automations => "Automations".to_owned(),
 +            Route::MultiAgents => "Multi Agents".to_owned(),
++            Route::Usage => "Usage".to_owned(),
++            Route::Leaderboard => "Leaderboard".to_owned(),
              Route::Draft(_) => "New session".to_owned(),
              Route::Session { id, .. } => s.session(id).map_or_else(|| id.clone(), |x| x.title.chars().take(18).collect()),
          };
 diff --git a/apps/desktop/src/stories/shell/project.rs b/apps/desktop/src/stories/shell/project.rs
-index 8d98198..28faba3 100644
+index 8d98198..4033617 100644
 --- a/apps/desktop/src/stories/shell/project.rs
 +++ b/apps/desktop/src/stories/shell/project.rs
-@@ -97,6 +97,7 @@ fn story_view(s: &App, p: &Pal) -> El {
+@@ -97,6 +97,9 @@ fn story_view(s: &App, p: &Pal) -> El {
          Route::Session { id, .. } => view::session_page(s, p, id),
          Route::Home => view::home(s, p, [panel_w, 0.0], [0.0, 0.0]),
          Route::Automations => crate::automations::view::page(s, p, [panel_w, 0.0]),
 +        Route::MultiAgents => crate::surfaces::agentkit::view::page(s, p, [panel_w, 0.0]),
++        Route::Usage => crate::surfaces::usage::view::usage_page(s, p),
++        Route::Leaderboard => crate::surfaces::usage::view::leaderboard_page(s, p),
      };
      row()
          .key("story-open-project")
 diff --git a/apps/desktop/src/surfaces/agentkit/mod.rs b/apps/desktop/src/surfaces/agentkit/mod.rs
 new file mode 100644
-index 0000000..2bfedc4
+index 0000000..15907dd
 --- /dev/null
 +++ b/apps/desktop/src/surfaces/agentkit/mod.rs
-@@ -0,0 +1,569 @@
+@@ -0,0 +1,587 @@
 +//! oobliterated Multi Agents (AgentKit) surface.
 +//!
 +//! The fork's `apps/desktop/src/surfaces/agentkit/*` reconstructs the Windows Multi Agents screen:
@@ -1143,6 +1669,24 @@ index 0000000..2bfedc4
 +        },
 +        Err(err) => st.error = Some(err.to_string()),
 +    }
++}
++
++/// Ensure the in-process engine is started (the Usage page reads the same `agentkit.db`).
++pub fn ensure_engine(s: &mut App) -> bool {
++    let memory = !s.live();
++    let st = s.kernel.slots.get_mut(&AGENTKIT);
++    if st.engine.is_none() && !st.start_attempted {
++        start_engine(st, memory);
++    }
++    st.engine.is_some()
++}
++
++/// Every run's reported token usage from the running engine (`Db::usage_rows`).
++pub fn usage_rows(s: &App) -> Result<Vec<agentkit_engine::UsageRow>, String> {
++    let st = s.kernel.slots.untracked(&AGENTKIT);
++    let engine = st.engine.as_ref().ok_or_else(|| "Multi Agents is still starting.".to_owned())?;
++    let value = engine.usage_rows().map_err(|err| err.to_string())?;
++    serde_json::from_value(value).map_err(|err| err.to_string())
 +}
 +
 +/// Poll the engine while the surface is open: snapshot, teams (workspaces/agents/chats), tasks and
@@ -2308,7 +2852,7 @@ index 0000000..13f421e
 +        .child(text(info).font(SMALL).color(p.faint))
 +}
 diff --git a/apps/desktop/src/surfaces/automations/source.rs b/apps/desktop/src/surfaces/automations/source.rs
-index 09e7cac..5ce371f 100644
+index 09e7cac..c4462a9 100644
 --- a/apps/desktop/src/surfaces/automations/source.rs
 +++ b/apps/desktop/src/surfaces/automations/source.rs
 @@ -551,7 +551,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
@@ -2316,12 +2860,12 @@ index 09e7cac..5ce371f 100644
          Route::Session { id, .. } => s.session_untracked(id).map(|i| i.directory.clone()),
          Route::Draft(_) => Some(s.draft_dir().to_owned()),
 -        Route::Home | Route::Automations => None,
-+        Route::Home | Route::Automations | Route::MultiAgents => None,
++        Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => None,
      };
      let active_srv = crate::servers::runtime::active(s).clone();
      // Probe at most one already-warm location per server when Automations opens (return tab or
 diff --git a/apps/desktop/src/surfaces/mod.rs b/apps/desktop/src/surfaces/mod.rs
-index ef90b89..31a689d 100644
+index ef90b89..be488d3 100644
 --- a/apps/desktop/src/surfaces/mod.rs
 +++ b/apps/desktop/src/surfaces/mod.rs
 @@ -1,3 +1,4 @@
@@ -2329,6 +2873,12 @@ index ef90b89..31a689d 100644
  pub mod automations;
  pub mod browser;
  pub mod code_view;
+@@ -8,4 +9,5 @@ pub mod glitch;
+ pub mod office;
+ pub mod review;
+ pub mod terminal;
++pub mod usage;
+ pub mod updater;
 diff --git a/apps/desktop/src/surfaces/updater.rs b/apps/desktop/src/surfaces/updater.rs
 index 3ef9a77..2a1af26 100644
 --- a/apps/desktop/src/surfaces/updater.rs
@@ -2424,6 +2974,1188 @@ index aadfe39..ea69d1e 100644
              };
              (Entry::new(msg("action.unavailable", "Updates unavailable"), Some(description), false), Some(status_toast::DURATION), false)
          }
+diff --git a/apps/desktop/src/surfaces/usage/mod.rs b/apps/desktop/src/surfaces/usage/mod.rs
+new file mode 100644
+index 0000000..0bbd1fa
+--- /dev/null
++++ b/apps/desktop/src/surfaces/usage/mod.rs
+@@ -0,0 +1,615 @@
++//! oobliterated Usage & Leaderboard surfaces (fork `apps/desktop/src/surfaces/usage/*`).
++//!
++//! Usage aggregates the local Multi Agents run ledger (`agentkit_runs`: tokens = input + output,
++//! cached = cache reads) by local day and model — the same numbers the fork's Usage page shows.
++//! Leaderboard talks to the fork's board Worker (`https://leaderboard.ojailbreaks.com`, override
++//! with `OOB_LEADERBOARD_URL`): `GET /v1/board?period=day|week|month|all`, `POST /v1/join`,
++//! `PUT /v1/days`, `DELETE /v1/me`.
++
++pub mod view;
++
++use std::sync::mpsc::{self, Receiver, TryRecvError};
++use std::time::Duration;
++
++use agentkit_engine::UsageRow;
++use opencode_kernel::{CommandEntry, Feature, KernelBuilder, Slot};
++use rune::{TextEdit, Tx};
++
++use crate::{App, Route};
++
++pub(crate) static USAGE: Slot<State> = Slot::new();
++
++/// Fork leaderboard trophy mark (`<path d="M5 2.5H11V6.5C11 8.433 9.657 10 8 10C6.343 10 5 8.433 5 6.5V2.5Z..."/>`).
++pub static TROPHY: rune::Icon = rune::Icon {
++    name: "trophy",
++    view: 16.0,
++    body: r#"<path d="M5 2.5H11V6.5C11 8.433 9.657 10 8 10C6.343 10 5 8.433 5 6.5V2.5ZM5 4H2.75C2.75 6.1 3.7 7.4 5.2 7.7M11 4H13.25C13.25 6.1 12.3 7.4 10.8 7.7M8 10V13M5.5 13.5H10.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#,
++};
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum UsageRange {
++    #[default]
++    Week,
++    Month,
++    All,
++}
++
++impl UsageRange {
++    pub const ALL: [UsageRange; 3] = [UsageRange::Week, UsageRange::Month, UsageRange::All];
++
++    pub fn label(self) -> &'static str {
++        match self {
++            UsageRange::Week => "This week",
++            UsageRange::Month => "This month",
++            UsageRange::All => "All time",
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum BoardRange {
++    Day,
++    #[default]
++    Week,
++    Month,
++    All,
++}
++
++impl BoardRange {
++    pub const ALL: [BoardRange; 4] = [BoardRange::Day, BoardRange::Week, BoardRange::Month, BoardRange::All];
++
++    pub fn label(self) -> &'static str {
++        match self {
++            BoardRange::Day => "Today",
++            BoardRange::Week => "This week",
++            BoardRange::Month => "This month",
++            BoardRange::All => "All time",
++        }
++    }
++
++    pub fn period(self) -> &'static str {
++        match self {
++            BoardRange::Day => "day",
++            BoardRange::Week => "week",
++            BoardRange::Month => "month",
++            BoardRange::All => "all",
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum Scope {
++    #[default]
++    You,
++    Everyone,
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct BoardEntry {
++    pub rank: i64,
++    pub name: String,
++    pub tokens: i64,
++    pub days: i64,
++}
++
++#[derive(Default)]
++pub struct State {
++    pub usage_range: UsageRange,
++    pub board_range: BoardRange,
++    pub scope: Scope,
++    pub rows: Option<Vec<UsageRow>>,
++    pub rows_error: Option<String>,
++    pub board: Option<Vec<BoardEntry>>,
++    pub board_error: Option<String>,
++    pub board_loading: bool,
++    pub board_period: Option<&'static str>,
++    board_rx: Option<Receiver<Result<Vec<BoardEntry>, String>>>,
++    pub name: TextEdit,
++    pub token: Option<String>,
++    token_loaded: bool,
++    pub join_error: Option<String>,
++    pub join_loading: bool,
++    join_rx: Option<Receiver<Result<String, String>>>,
++    pub leave_confirm: bool,
++    pub leave_loading: bool,
++    leave_rx: Option<Receiver<Result<(), String>>>,
++}
++
++fn base_url() -> String {
++    let raw = std::env::var("OOB_LEADERBOARD_URL")
++        .ok()
++        .filter(|s| !s.trim().is_empty())
++        .unwrap_or_else(|| "https://leaderboard.ojailbreaks.com".to_owned());
++    raw.trim().trim_end_matches('/').to_owned()
++}
++
++fn token_path() -> std::path::PathBuf {
++    let base = std::env::var_os("XDG_DATA_HOME")
++        .map(std::path::PathBuf::from)
++        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share")))
++        .unwrap_or_else(std::env::temp_dir);
++    base.join("oobliterated").join("leaderboard.json")
++}
++
++fn load_token() -> Option<String> {
++    let text = std::fs::read_to_string(token_path()).ok()?;
++    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
++    value.get("token").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(str::to_owned)
++}
++
++fn save_token(token: Option<&str>) {
++    let path = token_path();
++    match token {
++        Some(token) => {
++            if let Some(parent) = path.parent() {
++                let _ = std::fs::create_dir_all(parent);
++            }
++            let _ = std::fs::write(&path, serde_json::json!({ "token": token }).to_string());
++        }
++        None => {
++            let _ = std::fs::remove_file(&path);
++        }
++    }
++}
++
++fn agent() -> ureq::Agent {
++    let config = ureq::Agent::config_builder()
++        .timeout_global(Some(Duration::from_secs(10)))
++        .http_status_as_error(false)
++        .max_redirects(2)
++        .build();
++    ureq::Agent::new_with_config(config)
++}
++
++fn fetch_board(period: &str) -> Result<Vec<BoardEntry>, String> {
++    let url = format!("{}/v1/board?period={period}", base_url());
++    let mut response = agent().get(&url).call().map_err(|e| e.to_string())?;
++    let status = response.status().as_u16();
++    let raw = response.body_mut().read_to_string().map_err(|e| e.to_string())?;
++    if !(200..300).contains(&status) {
++        return Err(format!("HTTP {status}"));
++    }
++    let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
++    let entries = value
++        .get("entries")
++        .and_then(|v| v.as_array())
++        .map(|list| {
++            list.iter()
++                .map(|e| BoardEntry {
++                    rank: e.get("rank").and_then(|v| v.as_i64()).unwrap_or(0),
++                    name: e.get("name").and_then(|v| v.as_str()).unwrap_or("").to_owned(),
++                    tokens: e.get("tokens").and_then(|v| v.as_i64()).unwrap_or(0),
++                    days: e.get("days").and_then(|v| v.as_i64()).unwrap_or(0),
++                })
++                .collect()
++        })
++        .unwrap_or_default();
++    Ok(entries)
++}
++
++fn request_board(s: &mut App, period: &'static str) {
++    let st = s.kernel.slots.get_mut(&USAGE);
++    if st.board_loading && st.board_period == Some(period) {
++        return;
++    }
++    let (tx, rx) = mpsc::channel();
++    st.board_rx = Some(rx);
++    st.board_loading = true;
++    st.board_error = None;
++    st.board_period = Some(period);
++    std::thread::spawn(move || {
++        let result = fetch_board(period);
++        let _ = tx.send(result);
++    });
++}
++
++fn join_request(name: String) -> Result<String, String> {
++    let url = format!("{}/v1/join", base_url());
++    let mut response = agent()
++        .post(&url)
++        .header("content-type", "application/json")
++        .send(serde_json::json!({ "name": name }).to_string())
++        .map_err(|e| e.to_string())?;
++    let status = response.status().as_u16();
++    let raw = response.body_mut().read_to_string().map_err(|e| e.to_string())?;
++    if status == 409 {
++        return Err("That name is taken.".to_owned());
++    }
++    if !(200..300).contains(&status) {
++        return Err(format!("Could not join. Try again. ({status})"));
++    }
++    let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
++    value
++        .get("token")
++        .and_then(|v| v.as_str())
++        .filter(|s| !s.is_empty())
++        .map(str::to_owned)
++        .ok_or_else(|| "Could not join. Try again.".to_owned())
++}
++
++fn sync_days(token: &str, rows: &[UsageRow]) {
++    let mut days: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
++    for row in rows {
++        let key = view::local_day_key(row.created_at_unix_ms);
++        *days.entry(key).or_insert(0) += row.input_tokens + row.output_tokens;
++    }
++    let list: Vec<serde_json::Value> = days
++        .into_iter()
++        .map(|(day, tokens)| serde_json::json!({ "day": day, "tokens": tokens }))
++        .collect();
++    let url = format!("{}/v1/days", base_url());
++    let _ = agent()
++        .put(&url)
++        .header("content-type", "application/json")
++        .header("authorization", format!("Bearer {token}"))
++        .send(serde_json::json!({ "days": list }).to_string());
++}
++
++fn leave_request(token: String) -> Result<(), String> {
++    let url = format!("{}/v1/me", base_url());
++    let mut response = agent()
++        .delete(&url)
++        .header("authorization", format!("Bearer {token}"))
++        .call()
++        .map_err(|e| e.to_string())?;
++    let status = response.status().as_u16();
++    if (200..300).contains(&status) || status == 404 {
++        return Ok(());
++    }
++    Err(format!("Could not leave. Try again. ({status})"))
++}
++
++fn demo_rows() -> Vec<UsageRow> {
++    let now = std::time::SystemTime::now()
++        .duration_since(std::time::UNIX_EPOCH)
++        .map(|d| d.as_millis() as i64)
++        .unwrap_or(1_798_000_000_000);
++    let day = 86_400_000i64;
++    let seed: [(i64, &str, i64, i64, i64); 12] = [
++        (0, "opencode/deepseek-v4.1-flash-free", 182_000, 54_000, 1_420_000),
++        (0, "opencode/deepseek-v4.1-flash-free", 61_000, 12_000, 380_000),
++        (1, "opencode/glm-5.3-flash-free", 214_000, 88_000, 1_760_000),
++        (1, "opencode/deepseek-v4.1-flash-free", 97_000, 31_000, 910_000),
++        (3, "opencode/deepseek-v4.1-flash-free", 143_000, 40_000, 1_120_000),
++        (4, "opencode/glm-5.3-flash-free", 88_000, 21_000, 640_000),
++        (6, "opencode/deepseek-v4.1-flash-free", 171_000, 49_000, 1_310_000),
++        (8, "opencode/glm-5.3-flash-free", 122_000, 30_000, 870_000),
++        (11, "opencode/deepseek-v4.1-flash-free", 76_000, 18_000, 520_000),
++        (15, "opencode/glm-5.3-flash-free", 63_000, 15_000, 410_000),
++        (19, "opencode/deepseek-v4.1-flash-free", 55_000, 12_000, 350_000),
++        (24, "opencode/glm-5.3-flash-free", 41_000, 9_000, 260_000),
++    ];
++    seed.iter()
++        .map(|(ago, model, input, output, cache)| UsageRow {
++            created_at_unix_ms: now - ago * day,
++            model: (*model).to_owned(),
++            input_tokens: *input,
++            output_tokens: *output,
++            cache_read_tokens: *cache,
++            cache_write_tokens: 0,
++            cost_usd: 0.0,
++        })
++        .collect()
++}
++
++fn ensure_rows(s: &mut App) {
++    if s.kernel.slots.untracked(&USAGE).rows.is_some() {
++        return;
++    }
++    let loaded = if s.live() {
++        if !super::agentkit::ensure_engine(s) {
++            let err = s.kernel.slots.untracked(&super::agentkit::AGENTKIT).error.clone();
++            Err(err.unwrap_or_else(|| "Multi Agents is still starting.".to_owned()))
++        } else {
++            super::agentkit::usage_rows(s)
++        }
++    } else {
++        Ok(demo_rows())
++    };
++    let st = s.kernel.slots.get_mut(&USAGE);
++    match loaded {
++        Ok(rows) => {
++            st.rows = Some(rows);
++            st.rows_error = None;
++        }
++        Err(err) => st.rows_error = Some(err),
++    }
++}
++
++fn ensure_token(s: &mut App) {
++    let st = s.kernel.slots.get_mut(&USAGE);
++    if !st.token_loaded {
++        st.token_loaded = true;
++        st.token = load_token();
++    }
++}
++
++/// Open the Usage page.
++pub fn open_usage(s: &mut App, tx: &mut Tx) {
++    s.close_settings();
++    *s.route = Route::Usage;
++    ensure_rows(s);
++    tx.instant();
++}
++
++/// Open the Leaderboard page.
++pub fn open_leaderboard(s: &mut App, tx: &mut Tx) {
++    s.close_settings();
++    *s.route = Route::Leaderboard;
++    ensure_rows(s);
++    ensure_token(s);
++    let (scope, period) = {
++        let st = s.kernel.slots.untracked(&USAGE);
++        (st.scope, st.board_range.period())
++    };
++    if scope == Scope::Everyone {
++        request_board(s, period);
++    }
++    tx.instant();
++}
++
++/// Sidebar toggle for the Usage page: leave back to the previous tab or home.
++pub fn toggle_usage(s: &mut App, tx: &mut Tx) {
++    s.close_settings();
++    if *s.route == Route::Usage {
++        if let Some(uid) = s.gestures.home_return_tab.take()
++            && s.tabs.iter().any(|tab| tab.uid() == uid && s.tab_visible(tab))
++        {
++            s.select_tab(&uid, tx);
++            return;
++        }
++        s.go_home(tx);
++        return;
++    }
++    open_usage(s, tx);
++}
++
++/// Sidebar toggle for the Leaderboard page.
++pub fn toggle_leaderboard(s: &mut App, tx: &mut Tx) {
++    s.close_settings();
++    if *s.route == Route::Leaderboard {
++        if let Some(uid) = s.gestures.home_return_tab.take()
++            && s.tabs.iter().any(|tab| tab.uid() == uid && s.tab_visible(tab))
++        {
++            s.select_tab(&uid, tx);
++            return;
++        }
++        s.go_home(tx);
++        return;
++    }
++    open_leaderboard(s, tx);
++}
++
++/// Switch the You / Everyone scope; entering Everyone on the Leaderboard fetches the board.
++pub fn set_scope(s: &mut App, scope: Scope, tx: &mut Tx) {
++    s.kernel.slots.get_mut(&USAGE).scope = scope;
++    if *s.route == Route::Leaderboard && scope == Scope::Everyone {
++        let period = s.kernel.slots.untracked(&USAGE).board_range.period();
++        request_board(s, period);
++    }
++    tx.instant();
++}
++
++/// Switch the Leaderboard range; refetches the board when Everyone is showing.
++pub fn set_board_range(s: &mut App, range: BoardRange, tx: &mut Tx) {
++    s.kernel.slots.get_mut(&USAGE).board_range = range;
++    if *s.route == Route::Leaderboard && s.kernel.slots.untracked(&USAGE).scope == Scope::Everyone {
++        request_board(s, range.period());
++    }
++    tx.instant();
++}
++
++/// Scene seed: demo rows and a sample board (used by the headless/live `usage` scenes).
++pub fn seed_demo(s: &mut App) {
++    let board = vec![
++        BoardEntry { rank: 1, name: "pro".to_owned(), tokens: 323_734_488, days: 2 },
++        BoardEntry { rank: 2, name: "killywilly".to_owned(), tokens: 41_230_551, days: 5 },
++        BoardEntry { rank: 3, name: "mira".to_owned(), tokens: 18_904_120, days: 4 },
++        BoardEntry { rank: 4, name: "north".to_owned(), tokens: 6_502_900, days: 3 },
++        BoardEntry { rank: 5, name: "wren".to_owned(), tokens: 2_113_480, days: 1 },
++    ];
++    let st = s.kernel.slots.get_mut(&USAGE);
++    st.rows = Some(demo_rows());
++    st.rows_error = None;
++    st.board = Some(board);
++    st.board_error = None;
++    st.board_loading = false;
++    st.token_loaded = true;
++}
++
++/// Scene seed: show the Everyone board on the Leaderboard page.
++pub fn seed_board_demo(s: &mut App) {
++    let st = s.kernel.slots.get_mut(&USAGE);
++    st.scope = Scope::Everyone;
++    st.board_range = BoardRange::Week;
++}
++
++/// Scheduled poll: drains background leaderboard/join/leave requests and wakes while waiting.
++pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
++    let mut changed = false;
++    let mut waiting = false;
++    let rows_open = matches!(*s.route, Route::Usage | Route::Leaderboard) && !s.settings_open();
++    if rows_open && s.kernel.slots.untracked(&USAGE).rows.is_none() {
++        ensure_rows(s);
++        changed = true;
++    }
++    {
++        let st = s.kernel.slots.get_mut(&USAGE);
++        if let Some(rx) = &st.board_rx {
++            match rx.try_recv() {
++                Ok(result) => {
++                    st.board_rx = None;
++                    st.board_loading = false;
++                    match result {
++                        Ok(entries) => {
++                            st.board = Some(entries);
++                            st.board_error = None;
++                        }
++                        Err(err) => {
++                            st.board = None;
++                            st.board_error = Some(err);
++                        }
++                    }
++                    changed = true;
++                }
++                Err(TryRecvError::Empty) => waiting = true,
++                Err(TryRecvError::Disconnected) => {
++                    st.board_rx = None;
++                    st.board_loading = false;
++                    st.board_error = Some("Could not load the leaderboard".to_owned());
++                    changed = true;
++                }
++            }
++        }
++        if let Some(rx) = &st.join_rx {
++            match rx.try_recv() {
++                Ok(result) => {
++                    st.join_rx = None;
++                    st.join_loading = false;
++                    match result {
++                        Ok(token) => {
++                            st.join_error = None;
++                            save_token(Some(&token));
++                            st.token = Some(token);
++                            changed = true;
++                        }
++                        Err(err) => {
++                            st.join_error = Some(err);
++                            changed = true;
++                        }
++                    }
++                }
++                Err(TryRecvError::Empty) => waiting = true,
++                Err(TryRecvError::Disconnected) => {
++                    st.join_rx = None;
++                    st.join_loading = false;
++                    st.join_error = Some("Could not join. Try again.".to_owned());
++                    changed = true;
++                }
++            }
++        }
++        if let Some(rx) = &st.leave_rx {
++            match rx.try_recv() {
++                Ok(result) => {
++                    st.leave_rx = None;
++                    st.leave_loading = false;
++                    match result {
++                        Ok(()) => {
++                            st.leave_error_clear();
++                            save_token(None);
++                            st.token = None;
++                            st.leave_confirm = false;
++                            st.board = None;
++                            st.board_period = None;
++                            changed = true;
++                        }
++                        Err(err) => {
++                            st.join_error = Some(err);
++                            changed = true;
++                        }
++                    }
++                }
++                Err(TryRecvError::Empty) => waiting = true,
++                Err(TryRecvError::Disconnected) => {
++                    st.leave_rx = None;
++                    st.leave_loading = false;
++                    st.join_error = Some("Could not leave. Try again.".to_owned());
++                    changed = true;
++                }
++            }
++        }
++    }
++    if changed {
++        // After a join/leave the board is stale: refetch when it is on screen.
++        let (on_board, scope, token, has_board_rx) = {
++            let st = s.kernel.slots.untracked(&USAGE);
++            (*s.route == Route::Leaderboard, st.scope, st.token.is_some(), st.board_rx.is_some())
++        };
++        if on_board && scope == Scope::Everyone && token && !has_board_rx {
++            let period = s.kernel.slots.untracked(&USAGE).board_range.period();
++            request_board(s, period);
++        }
++        tx.instant();
++    }
++    if waiting {
++        tx.wake_at(now + 0.15);
++    }
++    changed
++}
++
++impl State {
++    fn leave_error_clear(&mut self) {
++        self.join_error = None;
++    }
++}
++
++pub fn submit_join(s: &mut App, tx: &mut Tx) {
++    let name = {
++        let st = s.kernel.slots.untracked(&USAGE);
++        st.name.text.trim().to_owned()
++    };
++    let valid = (2..=20).contains(&name.chars().count())
++        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
++    if !valid {
++        s.kernel.slots.get_mut(&USAGE).join_error = Some("Use 2 to 20 letters, numbers or spaces.".to_owned());
++        tx.instant();
++        return;
++    }
++    let rows = s.kernel.slots.untracked(&USAGE).rows.clone().unwrap_or_default();
++    let (tx_chan, rx) = mpsc::channel();
++    {
++        let st = s.kernel.slots.get_mut(&USAGE);
++        st.join_rx = Some(rx);
++        st.join_loading = true;
++        st.join_error = None;
++    }
++    std::thread::spawn(move || {
++        let result = join_request(name).inspect(|token| sync_days(token, &rows));
++        let _ = tx_chan.send(result);
++    });
++    tx.wake_at(0.2);
++}
++
++pub fn submit_leave(s: &mut App, tx: &mut Tx) {
++    let token = s.kernel.slots.untracked(&USAGE).token.clone();
++    let Some(token) = token else { return };
++    let (tx_chan, rx) = mpsc::channel();
++    {
++        let st = s.kernel.slots.get_mut(&USAGE);
++        st.leave_rx = Some(rx);
++        st.leave_loading = true;
++    }
++    std::thread::spawn(move || {
++        let _ = tx_chan.send(leave_request(token));
++    });
++    tx.wake_at(0.2);
++}
++
++/// Kernel feature: Usage / Leaderboard commands and the leaderboard request poll.
++pub struct UsageFeature;
++
++impl Feature<App> for UsageFeature {
++    fn id(&self) -> &'static str {
++        "feature.usage"
++    }
++
++    fn register(&self, builder: &mut KernelBuilder<App>) {
++        builder.register_slot(&USAGE);
++        builder.add_command(
++            CommandEntry::<App>::new("usage.open", "Usage", crate::commands::order::USAGE, |s, tx| {
++                open_usage(s, tx)
++            })
++            .section("view"),
++        );
++        builder.add_command(
++            CommandEntry::<App>::new(
++                "leaderboard.open",
++                "Leaderboard",
++                crate::commands::order::LEADERBOARD,
++                |s, tx| open_leaderboard(s, tx),
++            )
++            .section("view"),
++        );
++        builder.schedule(crate::tick::stage::REACT_SHELL, "usage.poll", |s, now, tx| poll(s, now, tx));
++    }
++}
+diff --git a/apps/desktop/src/surfaces/usage/view.rs b/apps/desktop/src/surfaces/usage/view.rs
+new file mode 100644
+index 0000000..384e66c
+--- /dev/null
++++ b/apps/desktop/src/surfaces/usage/view.rs
+@@ -0,0 +1,555 @@
++//! Usage and Leaderboard page views (fork `features/settings/src/pages/usage/{view,board}.rs`
++//! and `apps/desktop/src/surfaces/usage/*`).
++
++use std::collections::BTreeMap;
++
++use agentkit_engine::UsageRow;
++use opencode_ui::palette::{Pal, kit};
++use opencode_ui::widgets::button;
++use rune::{Color, El, TextStyle, Tx, col, el, row, spacer, text};
++use rune_kit::{ButtonVariant, ControlSize, TextInput};
++
++use crate::App;
++
++use super::{BoardEntry, BoardRange, Scope, State, USAGE, UsageRange};
++
++const TITLE: TextStyle = TextStyle::new(22.0, 600.0).lh(28.0).tracking(-0.2);
++const SECTION: TextStyle = TextStyle::new(12.5, 560.0).lh(18.0).tracking(-0.02);
++const HEAD: TextStyle = TextStyle::new(13.0, 530.0).lh(18.0).tracking(-0.04);
++const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
++const SMALL: TextStyle = TextStyle::new(11.5, 440.0).lh(16.0).tracking(-0.02);
++const BIG: TextStyle = TextStyle::new(28.0, 600.0).lh(34.0).tracking(-0.4);
++const MID: TextStyle = TextStyle::new(20.0, 600.0).lh(26.0).tracking(-0.2);
++
++const WEEKDAYS_SHORT: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
++const MONTHS_SHORT: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
++const MONTHS_LONG: [&str; 12] = [
++    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
++    "December",
++];
++
++fn now_ms() -> i64 {
++    std::time::SystemTime::now()
++        .duration_since(std::time::UNIX_EPOCH)
++        .map(|d| d.as_millis() as i64)
++        .unwrap_or(0)
++}
++
++fn civil_from_days(z: i64) -> (i64, u32, u32) {
++    let z = z + 719_468;
++    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
++    let doe = z - era * 146_097;
++    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
++    let y = yoe + era * 400;
++    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++    let mp = (5 * doy + 2) / 153;
++    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
++    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
++    (if m <= 2 { y + 1 } else { y }, m, d)
++}
++
++fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
++    let y = if m <= 2 { y - 1 } else { y };
++    let era = if y >= 0 { y } else { y - 399 } / 400;
++    let yoe = y - era * 400;
++    let mp = ((m as i64) + 9) % 12;
++    let doy = (153 * mp + 2) / 5 + d as i64 - 1;
++    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++    era * 146_097 + doe - 719_468
++}
++
++fn local_day(ms: i64) -> i64 {
++    let t = rune::LocalTime::at(ms);
++    days_from_civil(i64::from(t.year), t.month, t.day)
++}
++
++pub(super) fn local_day_key(ms: i64) -> String {
++    let (y, m, d) = civil_from_days(local_day(ms));
++    format!("{y:04}-{m:02}-{d:02}")
++}
++
++fn today() -> i64 {
++    local_day(now_ms())
++}
++
++/// Monday-based weekday index (`0` = Monday).
++fn weekday_monday(day: i64) -> i64 {
++    (day + 3).rem_euclid(7)
++}
++
++fn week_start(day: i64) -> i64 {
++    day - weekday_monday(day)
++}
++
++fn month_start(day: i64) -> i64 {
++    let (y, m, _) = civil_from_days(day);
++    days_from_civil(y, m, 1)
++}
++
++fn format_day(day: i64) -> String {
++    let (_, m, d) = civil_from_days(day);
++    format!("{} {d}", MONTHS_SHORT[(m - 1) as usize])
++}
++
++fn format_week(start: i64) -> String {
++    let end = start + 6;
++    let (ey, em, ed) = civil_from_days(end);
++    format!("{} – {} {ed}, {ey}", format_day(start), MONTHS_SHORT[(em - 1) as usize])
++}
++
++fn format_month(day: i64) -> String {
++    let (y, m, _) = civil_from_days(day);
++    format!("{} {y}", MONTHS_LONG[(m - 1) as usize])
++}
++
++fn plural_days(n: i64) -> String {
++    if n == 1 { "1 day".to_owned() } else { format!("{n} days") }
++}
++
++pub(super) fn fmt_tokens(n: i64) -> String {
++    let v = n as f64;
++    let raw = if n >= 1_000_000_000 {
++        format!("{:.1}B", v / 1e9)
++    } else if n >= 1_000_000 {
++        format!("{:.1}M", v / 1e6)
++    } else if n >= 1_000 {
++        format!("{:.1}K", v / 1e3)
++    } else {
++        return n.to_string();
++    };
++    raw.trim_end_matches(".0").to_owned()
++}
++
++fn model_label(raw: &str) -> String {
++    let tail = raw.rsplit('/').next().unwrap_or(raw);
++    tail.split(['-', '_'])
++        .filter(|part| !part.is_empty())
++        .map(|part| {
++            let mut chars = part.chars();
++            match chars.next() {
++                Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
++                None => String::new(),
++            }
++        })
++        .collect::<Vec<_>>()
++        .join(" ")
++}
++
++struct Agg {
++    tokens: i64,
++    cached: i64,
++    days: i64,
++    cost: f64,
++    models: Vec<(String, i64)>,
++    daily: BTreeMap<i64, i64>,
++}
++
++fn range_start(range: UsageRange, today: i64) -> i64 {
++    match range {
++        UsageRange::Week => week_start(today),
++        UsageRange::Month => month_start(today),
++        UsageRange::All => i64::MIN,
++    }
++}
++
++fn board_range_start(range: BoardRange, today: i64) -> i64 {
++    match range {
++        BoardRange::Day => today,
++        BoardRange::Week => week_start(today),
++        BoardRange::Month => month_start(today),
++        BoardRange::All => i64::MIN,
++    }
++}
++
++fn aggregate(rows: &[UsageRow], start: i64, today: i64) -> Agg {
++    let mut agg = Agg { tokens: 0, cached: 0, days: 0, cost: 0.0, models: Vec::new(), daily: BTreeMap::new() };
++    let mut by_model: BTreeMap<String, i64> = BTreeMap::new();
++    for row in rows {
++        let day = local_day(row.created_at_unix_ms);
++        if day < start || day > today {
++            continue;
++        }
++        let tokens = row.input_tokens + row.output_tokens;
++        agg.tokens += tokens;
++        agg.cached += row.cache_read_tokens;
++        agg.cost += row.cost_usd;
++        if tokens > 0 {
++            *agg.daily.entry(day).or_insert(0) += tokens;
++            let name = if row.model.trim().is_empty() { "Other".to_owned() } else { model_label(&row.model) };
++            *by_model.entry(name).or_insert(0) += tokens;
++        }
++    }
++    agg.days = agg.daily.len() as i64;
++    let mut models: Vec<(String, i64)> = by_model.into_iter().collect();
++    models.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
++    agg.models = models;
++    agg
++}
++
++fn streaks(daily: &BTreeMap<i64, i64>, today: i64) -> (i64, i64) {
++    let days: Vec<i64> = daily.keys().copied().collect();
++    let mut best = 0i64;
++    let mut run = 0i64;
++    let mut prev: Option<i64> = None;
++    for &day in &days {
++        run = match prev {
++            Some(p) if day == p + 1 => run + 1,
++            _ => 1,
++        };
++        best = best.max(run);
++        prev = Some(day);
++    }
++    let current = match days.last().copied() {
++        Some(last) if last == today || last == today - 1 => {
++            let mut len = 1;
++            let mut cur = last;
++            for &day in days.iter().rev().skip(1) {
++                if day == cur - 1 {
++                    len += 1;
++                    cur = day;
++                } else {
++                    break;
++                }
++            }
++            len
++        }
++        _ => 0,
++    };
++    (current, best)
++}
++
++fn page_scroll(p: &Pal, key: &str, content: El) -> El {
++    let vp = col().w_full().h_full().min_h(0.0);
++    session_view::scroller::scroller(key.to_owned()).build::<App>(p, vp, content)
++}
++
++fn chip(p: &Pal, key: String, label: String, active: bool, on_press: impl Fn(&mut App, &mut Tx) + 'static) -> El {
++    let ink = if active { p.text } else { p.muted };
++    row()
++        .key(key)
++        .role("button")
++        .label(label.clone())
++        .h(28.0)
++        .px(10.0)
++        .radius(8.0)
++        .center_y()
++        .hover(p.hover)
++        .press(p.pressed)
++        .fill(if active { p.row_active } else { Color::TRANSPARENT })
++        .border(0.5, if active { p.border } else { Color::TRANSPARENT })
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            on_press(s, tx);
++            tx.instant();
++        })
++        .child(text(label).font(HEAD).color(ink).truncate())
++}
++
++fn card(p: &Pal) -> El {
++    col().w_full().radius(12.0).fill(p.layer1).border(0.5, p.border_muted)
++}
++
++fn section_label(p: &Pal, label: &str) -> El {
++    text(label.to_owned()).font(SECTION).color(p.muted)
++}
++
++fn stat_block(p: &Pal, label: &str, value: String, sub: String) -> El {
++    col().gap(2.0).min_w(0.0).child(text(label.to_owned()).font(SMALL).color(p.muted)).child(text(value).font(BIG).color(p.text)).children((!sub.is_empty()).then(|| text(sub).font(SMALL).color(p.muted)))
++}
++
++pub fn usage_page(s: &App, p: &Pal) -> El {
++    let st = s.kernel.slots.get(&USAGE);
++    let today = today();
++    let rows = st.rows.clone().unwrap_or_default();
++    let agg = aggregate(&rows, range_start(st.usage_range, today), today);
++    // Activity heatmap, streaks and personal bests span the whole ledger like the fork's page.
++    let all = aggregate(&rows, i64::MIN, today);
++    let mut content = col().key("usage-content").w_full().max_w(760.0).gap(18.0).pt(18.0).pb(40.0);
++    content = content.child(text("Usage").font(TITLE).color(p.text));
++    let mut tabs = row().key("usage-range").gap(6.0).center_y();
++    for range in UsageRange::ALL {
++        let active = st.usage_range == range;
++        tabs = tabs.child(chip(p, format!("usage-range-{}", range.label()), range.label().to_owned(), active, move |s, tx| {
++            s.kernel.slots.get_mut(&USAGE).usage_range = range;
++            tx.instant();
++        }));
++    }
++    let mut scopes = row().key("usage-scope").gap(6.0).center_y();
++    for scope in [Scope::You, Scope::Everyone] {
++        let active = st.scope == scope;
++        let label = match scope { Scope::You => "You", Scope::Everyone => "Everyone" };
++        scopes = scopes.child(chip(p, format!("usage-scope-{label}"), label.to_owned(), active, move |s, tx| {
++            super::set_scope(s, scope, tx);
++        }));
++    }
++    content = content.child(row().key("usage-controls").w_full().gap(8.0).center_y().child(tabs).child(spacer()).child(scopes));
++    if let Some(err) = &st.rows_error {
++        content = content.child(card(p).px(20.0).py(18.0).child(text("Could not load your usage").font(HEAD).color(p.text)).child(text(err.clone()).font(SMALL).color(p.muted).wrap()));
++    } else if agg.tokens == 0 {
++        content = content.child(card(p).px(20.0).py(28.0).center().child(text("No usage yet").font(BODY).color(p.muted)));
++    } else {
++        let mut totals = row().key("usage-totals").w_full().px(20.0).py(18.0).gap(48.0).wrap();
++        let cached = if agg.cached > 0 { format!("+ {} cached", fmt_tokens(agg.cached)) } else { String::new() };
++        totals = totals.child(stat_block(p, "Tokens", fmt_tokens(agg.tokens), cached));
++        totals = totals.child(stat_block(p, "Days used", agg.days.to_string(), String::new()));
++        if agg.cost > 0.0 {
++            totals = totals.child(stat_block(p, "Cost", format!("${:.2}", agg.cost), String::new()));
++        }
++        content = content.child(card(p).child(totals));
++        // Models
++        let max_model = agg.models.iter().map(|m| m.1).max().unwrap_or(1).max(1);
++        let mut model_rows = col().key("usage-models-card").w_full().px(20.0).py(10.0).gap(2.0);
++        for (name, tokens) in &agg.models {
++            let ratio = (*tokens as f32 / max_model as f32).clamp(0.02, 1.0);
++            let bar = row()
++                .key(format!("usage-model-bar-{name}"))
++                .grow(1.0)
++                .h(6.0)
++                .radius(3.0)
++                .fill(p.layer2)
++                .child(el().h_full().grow(ratio).fill(p.accent).radius(3.0))
++                .child(el().h_full().grow((1.0 - ratio).max(0.0)));
++            model_rows = model_rows.child(
++                row()
++                    .key(format!("usage-model-{name}"))
++                    .w_full()
++                    .h(36.0)
++                    .gap(16.0)
++                    .center_y()
++                    .child(text(name.clone()).font(BODY).color(p.text).w(260.0).truncate())
++                    .child(bar)
++                    .child(text(fmt_tokens(*tokens)).font(BODY).color(p.text).w(64.0).align(rune::Align::End)),
++            );
++        }
++        content = content
++            .child(col().w_full().gap(6.0).child(section_label(p, "Models")).child(card(p).child(model_rows)));
++        // Activity
++        let (current, best) = streaks(&all.daily, today);
++        let max_day = all.daily.values().copied().max().unwrap_or(1).max(1);
++        let weeks = 26i64;
++        let this_week = week_start(today);
++        let first_week = this_week - (weeks - 1) * 7;
++        let mut month_labels: Vec<Option<&'static str>> = vec![None; weeks as usize];
++        let mut last_month = 0u32;
++        for w in 0..weeks {
++            let day = first_week + w * 7;
++            let (_, m, _) = civil_from_days(day);
++            if m != last_month {
++                month_labels[w as usize] = Some(MONTHS_SHORT[(m - 1) as usize]);
++                last_month = m;
++            }
++        }
++        let mut labels_row = row().key("usage-heat-months").w_full().gap(3.0);
++        for label in &month_labels {
++            labels_row = labels_row.child(el().w(11.0).h(14.0).center().children(label.map(|l| text(l).font(SMALL).color(p.muted))));
++        }
++        let mut grid = row().key("usage-heat-grid").gap(3.0);
++        for w in 0..weeks {
++            let mut column = col().gap(3.0);
++            for d in 0..7 {
++                let day = first_week + w * 7 + d;
++                let tokens = all.daily.get(&day).copied().unwrap_or(0);
++                let fill = if day > today {
++                    p.layer1
++                } else if tokens == 0 {
++                    p.layer2
++                } else {
++                    let ratio = (tokens as f32 / max_day as f32).clamp(0.0, 1.0);
++                    p.accent.alpha(0.28 + 0.72 * ratio)
++                };
++                column = column.child(el().key(format!("usage-day-{day}")).w(11.0).h(11.0).radius(2.5).fill(fill));
++            }
++            grid = grid.child(column);
++        }
++        let mut weekdays_col = col().key("usage-heat-weekdays").gap(3.0).w(26.0).pt(0.0);
++        for d in 0..7 {
++            let label = match d { 0 => "Mon", 2 => "Wed", 4 => "Fri", _ => "" };
++            weekdays_col = weekdays_col.child(el().h(11.0).center_y().children((!label.is_empty()).then(|| text(label).font(SMALL).color(p.muted))));
++        }
++        let heat = col().key("usage-heat").w_full().gap(4.0).child(labels_row).child(row().key("usage-heat-body").gap(6.0).child(weekdays_col).child(grid));
++        let activity_card = card(p)
++            .px(20.0)
++            .py(16.0)
++            .gap(14.0)
++            .child(
++                row().key("usage-streaks").w_full().gap(48.0)
++                    .child(col().gap(2.0).child(text("Current streak").font(SMALL).color(p.muted)).child(text(plural_days(current)).font(MID).color(p.text)))
++                    .child(col().gap(2.0).child(text("Best streak").font(SMALL).color(p.muted)).child(text(plural_days(best)).font(MID).color(p.text))),
++            )
++            .child(heat);
++        content = content
++            .child(col().w_full().gap(6.0).child(section_label(p, "Activity")).child(activity_card));
++        // Personal bests
++        let mut best_day = (0i64, 0i64);
++        for (day, tokens) in &all.daily {
++            if *tokens > best_day.1 {
++                best_day = (*day, *tokens);
++            }
++        }
++        let mut by_week: BTreeMap<i64, i64> = BTreeMap::new();
++        let mut by_month: BTreeMap<i64, i64> = BTreeMap::new();
++        for (day, tokens) in &all.daily {
++            *by_week.entry(week_start(*day)).or_insert(0) += tokens;
++            *by_month.entry(month_start(*day)).or_insert(0) += tokens;
++        }
++        let best_week = by_week.iter().max_by_key(|(_, t)| **t).map(|(d, t)| (*d, *t)).unwrap_or((0, 0));
++        let best_month = by_month.iter().max_by_key(|(_, t)| **t).map(|(d, t)| (*d, *t)).unwrap_or((0, 0));
++        let bests = card(p)
++            .px(20.0)
++            .py(16.0)
++            .child(
++                row().key("usage-bests").w_full().gap(32.0).wrap()
++                    .child(col().gap(2.0).grow(1.0).min_w(140.0).child(text("Best day").font(SMALL).color(p.muted)).child(text(fmt_tokens(best_day.1)).font(MID).color(p.text)).child(text(format_day(best_day.0)).font(SMALL).color(p.muted)))
++                    .child(col().gap(2.0).grow(1.0).min_w(140.0).child(text("Best week").font(SMALL).color(p.muted)).child(text(fmt_tokens(best_week.1)).font(MID).color(p.text)).child(text(format_week(best_week.0)).font(SMALL).color(p.muted)))
++                    .child(col().gap(2.0).grow(1.0).min_w(140.0).child(text("Best month").font(SMALL).color(p.muted)).child(text(fmt_tokens(best_month.1)).font(MID).color(p.text)).child(text(format_month(best_month.0)).font(SMALL).color(p.muted))),
++            );
++        content = content.child(col().w_full().gap(6.0).child(section_label(p, "Personal bests")).child(bests));
++    }
++    col()
++        .key("usage-panel")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .fill(p.bg_base)
++        .child(page_scroll(p, "usage-scroll", col().w_full().center().child(content)))
++}
++
++pub fn leaderboard_page(s: &App, p: &Pal) -> El {
++    let st = s.kernel.slots.get(&USAGE);
++    let today = today();
++    let rows = st.rows.clone().unwrap_or_default();
++    let agg = aggregate(&rows, board_range_start(st.board_range, today), today);
++    let mut content = col().key("leaderboard-content").w_full().max_w(760.0).gap(18.0).pt(18.0).pb(40.0);
++    content = content.child(text("Leaderboard").font(TITLE).color(p.text));
++    let mut tabs = row().key("leaderboard-range").gap(6.0).center_y();
++    for range in BoardRange::ALL {
++        let active = st.board_range == range;
++        tabs = tabs.child(chip(p, format!("leaderboard-range-{}", range.label()), range.label().to_owned(), active, move |s, tx| {
++            super::set_board_range(s, range, tx);
++        }));
++    }
++    let mut scopes = row().key("leaderboard-scope").gap(6.0).center_y();
++    for scope in [Scope::You, Scope::Everyone] {
++        let active = st.scope == scope;
++        let label = match scope { Scope::You => "You", Scope::Everyone => "Everyone" };
++        scopes = scopes.child(chip(p, format!("leaderboard-scope-{label}"), label.to_owned(), active, move |s, tx| {
++            super::set_scope(s, scope, tx);
++        }));
++    }
++    content = content.child(row().key("leaderboard-controls").w_full().gap(8.0).center_y().child(tabs).child(spacer()).child(scopes));
++    if st.scope == Scope::You {
++        let row_el = row()
++            .key("leaderboard-you-row")
++            .w_full()
++            .px(20.0)
++            .py(14.0)
++            .gap(16.0)
++            .center_y()
++            .child(text("1").font(BODY).color(p.muted).w(24.0))
++            .child(text("You").font(HEAD).color(p.text).grow(1.0))
++            .child(text(plural_days(agg.days)).font(SMALL).color(p.muted))
++            .child(text(fmt_tokens(agg.tokens)).font(HEAD).color(p.text).w(80.0).align(rune::Align::End));
++        content = content.child(card(p).child(row_el));
++        if let Some(token) = &st.token {
++            let _ = token;
++            content = content.child(text("On the board as you").font(SMALL).color(p.muted));
++        }
++    } else {
++        // Join / leave card.
++        let mut join_card = card(p).px(20.0).py(16.0).gap(10.0);
++        if st.token.is_some() {
++            let mut line = row().key("leaderboard-joined").w_full().gap(8.0).center_y();
++            line = line.child(text("On the board as you").font(BODY).color(p.text).grow(1.0));
++            if st.leave_confirm {
++                line = line.child(text("Leave and delete your totals?").font(SMALL).color(p.muted));
++                line = line.child(
++                    button("Leave", ButtonVariant::Danger)
++                        .control_size(ControlSize::Small)
++                        .on_press(|s: &mut App, tx: &mut Tx| super::submit_leave(s, tx))
++                        .build(&kit(p))
++                        .key("leaderboard-leave-confirm"),
++                );
++                line = line.child(
++                    button("Cancel", ButtonVariant::Ghost)
++                        .control_size(ControlSize::Small)
++                        .on_press(|s: &mut App, tx: &mut Tx| {
++                            s.kernel.slots.get_mut(&USAGE).leave_confirm = false;
++                            tx.instant();
++                        })
++                        .build(&kit(p))
++                        .key("leaderboard-leave-cancel"),
++                );
++            } else {
++                line = line.child(
++                    button("Leave", ButtonVariant::Ghost)
++                        .control_size(ControlSize::Small)
++                        .on_press(|s: &mut App, tx: &mut Tx| {
++                            s.kernel.slots.get_mut(&USAGE).leave_confirm = true;
++                            tx.instant();
++                        })
++                        .build(&kit(p))
++                        .key("leaderboard-leave"),
++                );
++            }
++            join_card = join_card.child(line);
++        } else {
++            let k = &kit(p);
++            let input = TextInput::new(&st.name)
++                .placeholder("Your name on the board")
++                .on_edit(|s: &mut App| &mut s.kernel.slots.get_mut(&USAGE).name)
++                .on_submit(|s, tx| super::submit_join(s, tx))
++                .build(k)
++                .key("leaderboard-name")
++                .grow(1.0);
++            let join_btn = button("Join", ButtonVariant::Contrast)
++                .control_size(ControlSize::Small)
++                .disabled(st.join_loading)
++                .on_press(|s: &mut App, tx: &mut Tx| super::submit_join(s, tx))
++                .build(k)
++                .key("leaderboard-join");
++            join_card = join_card.child(row().key("leaderboard-join-row").w_full().gap(8.0).center_y().child(input).child(join_btn));
++            join_card = join_card.child(text("Everyone sees your name, tokens and days used. Nothing else is sent.").font(SMALL).color(p.muted).wrap());
++        }
++        if let Some(err) = &st.join_error {
++            join_card = join_card.child(text(err.clone()).font(SMALL).color(p.danger).wrap());
++        }
++        content = content.child(join_card);
++        // Board card.
++        let mut board_card = card(p).w_full();
++        if st.board_loading && st.board.is_none() {
++            board_card = board_card.px(20.0).py(18.0).child(text("Loading…").font(BODY).color(p.muted));
++        } else if let Some(err) = &st.board_error {
++            board_card = board_card.px(20.0).py(18.0).child(text("Could not load the leaderboard").font(HEAD).color(p.text)).child(text(err.clone()).font(SMALL).color(p.muted).wrap());
++        } else {
++            let entries: &[BoardEntry] = st.board.as_deref().unwrap_or(&[]);
++            if entries.is_empty() {
++                board_card = board_card.px(20.0).py(18.0).child(text("No one yet").font(BODY).color(p.muted));
++            } else {
++                let mut list = col().key("leaderboard-list").w_full().py(6.0);
++                for entry in entries {
++                    list = list.child(
++                        row()
++                            .key(format!("leaderboard-entry-{}", entry.rank))
++                            .w_full()
++                            .h(36.0)
++                            .px(20.0)
++                            .gap(12.0)
++                            .center_y()
++                            .child(text(entry.rank.to_string()).font(SMALL).color(p.muted).w(22.0).align(rune::Align::End))
++                            .child(text(entry.name.clone()).font(BODY).color(p.text).grow(1.0).truncate())
++                            .child(text(plural_days(entry.days)).font(SMALL).color(p.muted).w(56.0).align(rune::Align::End))
++                            .child(text(fmt_tokens(entry.tokens)).font(BODY).color(p.text).w(72.0).align(rune::Align::End)),
++                    );
++                }
++                board_card = board_card.child(list);
++            }
++        }
++        content = content.child(board_card);
++    }
++    col()
++        .key("leaderboard-panel")
++        .w_full()
++        .h_full()
++        .min_h(0.0)
++        .fill(p.bg_base)
++        .child(page_scroll(p, "leaderboard-scroll", col().w_full().center().child(content)))
++}
 diff --git a/apps/desktop/src/workspace/lifecycle/keep_awake.rs b/apps/desktop/src/workspace/lifecycle/keep_awake.rs
 index cc76208..b13eb22 100644
 --- a/apps/desktop/src/workspace/lifecycle/keep_awake.rs
@@ -2438,7 +4170,7 @@ index cc76208..b13eb22 100644
      /// Explicit lifecycle state machine for one window's system-only activity keep-awake lease.
      #[derive(Default)]
 diff --git a/apps/desktop/src/workspace/lifecycle/restore.rs b/apps/desktop/src/workspace/lifecycle/restore.rs
-index 2cffbda..5a98d46 100644
+index 2cffbda..ec91c48 100644
 --- a/apps/desktop/src/workspace/lifecycle/restore.rs
 +++ b/apps/desktop/src/workspace/lifecycle/restore.rs
 @@ -193,12 +193,12 @@ pub(crate) fn wrap_persist_waker(app: &App, waker: Option<rune::Waker>) -> Optio
@@ -2446,18 +4178,18 @@ index 2cffbda..5a98d46 100644
  /// The draft key for a desktop [`Route`]: a session's id, or a draft tab's.
  pub fn draft_key(route: &Route) -> Option<String> {
 -    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id.clone()), Route::Home | Route::Automations => None }
-+    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id.clone()), Route::Home | Route::Automations | Route::MultiAgents => None }
++    match route { Route::Session { id, .. } | Route::Draft(id) => Some(id.clone()), Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => None }
  }
  
  fn to_restore_route(route: &Route) -> RestoreRoute {
      match route {
 -        Route::Home | Route::Automations => RestoreRoute::Home,
-+        Route::Home | Route::Automations | Route::MultiAgents => RestoreRoute::Home,
++        Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => RestoreRoute::Home,
          Route::Draft(id) => RestoreRoute::Draft(id.clone()),
          Route::Session { server, id } => RestoreRoute::Session { server: server.clone(), id: id.clone() },
      }
 diff --git a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
-index d17f74a..cb656a8 100644
+index d17f74a..2130e83 100644
 --- a/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
 +++ b/apps/desktop/src/workspace/lifecycle/rune_mcp.rs
 @@ -213,7 +213,7 @@ impl RuneMcpHost for App {
@@ -2465,12 +4197,12 @@ index d17f74a..cb656a8 100644
      fn route(&self) -> McpRoute<'_> {
          match &*self.route {
 -            Route::Home | Route::Automations => McpRoute::Home,
-+            Route::Home | Route::Automations | Route::MultiAgents => McpRoute::Home,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => McpRoute::Home,
              Route::Draft(id) => McpRoute::Draft(id.as_str()),
              Route::Session { server, id } => McpRoute::Session { server, id: id.as_str() },
          }
 diff --git a/apps/desktop/src/workspace/projects.rs b/apps/desktop/src/workspace/projects.rs
-index 7f5e1ec..0836e60 100644
+index 7f5e1ec..2799ebb 100644
 --- a/apps/desktop/src/workspace/projects.rs
 +++ b/apps/desktop/src/workspace/projects.rs
 @@ -77,7 +77,7 @@ impl ProjectsHost for App {
@@ -2478,7 +4210,7 @@ index 7f5e1ec..0836e60 100644
                      .find(|t| t.id == root && !t.is_draft() && t.server == *server)
              }
 -            Route::Home | Route::Automations => None,
-+            Route::Home | Route::Automations | Route::MultiAgents => None,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => None,
          };
          tab.map(crate::tabs::Tab::summary)
      }
@@ -2487,12 +4219,12 @@ index 7f5e1ec..0836e60 100644
      fn current_route(&self) -> KitRoute {
          match &*self.route {
 -            Route::Home | Route::Automations => KitRoute::Home,
-+            Route::Home | Route::Automations | Route::MultiAgents => KitRoute::Home,
++            Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => KitRoute::Home,
              Route::Draft(id) => KitRoute::Draft(id.clone()),
              Route::Session { server, id } => KitRoute::Session { server: server.clone(), session_id: id.clone() },
          }
 diff --git a/apps/desktop/src/workspace/servers/remove.rs b/apps/desktop/src/workspace/servers/remove.rs
-index e5b2ded..5496f3a 100644
+index e5b2ded..68f94fc 100644
 --- a/apps/desktop/src/workspace/servers/remove.rs
 +++ b/apps/desktop/src/workspace/servers/remove.rs
 @@ -132,7 +132,7 @@ impl App {
@@ -2500,12 +4232,12 @@ index e5b2ded..5496f3a 100644
                  crate::Route::Session { server, .. } => server == key,
                  crate::Route::Draft(id) => removed_drafts.iter().any(|d| d == id),
 -                crate::Route::Home | crate::Route::Automations => false,
-+                crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents => false,
++                crate::Route::Home | crate::Route::Automations | crate::Route::MultiAgents | crate::Route::Usage | crate::Route::Leaderboard => false,
              });
          }
          if on_removed {
 diff --git a/apps/desktop/src/workspace/servers/runtime.rs b/apps/desktop/src/workspace/servers/runtime.rs
-index a6040e2..335699c 100644
+index a6040e2..e3cd2b1 100644
 --- a/apps/desktop/src/workspace/servers/runtime.rs
 +++ b/apps/desktop/src/workspace/servers/runtime.rs
 @@ -516,7 +516,7 @@ pub fn desired(s: &App) -> ServerKey {
@@ -2513,7 +4245,7 @@ index a6040e2..335699c 100644
          Route::Session { server, .. } => server.clone(),
          Route::Draft(id) => s.tabs.iter().find(|t| t.id == *id).map_or_else(|| crate::projects::home::server(s), |t| t.server.clone()),
 -        Route::Home | Route::Automations => crate::projects::home::server(s),
-+        Route::Home | Route::Automations | Route::MultiAgents => crate::projects::home::server(s),
++        Route::Home | Route::Automations | Route::MultiAgents | Route::Usage | Route::Leaderboard => crate::projects::home::server(s),
      }
  }
  
@@ -5765,14 +7497,16 @@ index 176073f..275bff2 100644
  /// Typed restart failure mapped onto localized toast descriptions at render time.
  #[derive(Clone, Debug, PartialEq, Eq)]
 diff --git a/apps/desktop/src/workspace/system/export_logs/perf_v1.rs b/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
-index 77ec055..3078f2e 100644
+index 77ec055..f632653 100644
 --- a/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
 +++ b/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
-@@ -121,6 +121,7 @@ fn build_meta_json(app: &App, viewport: [u32; 2], dark: bool, running_plugins: u
+@@ -121,6 +121,9 @@ fn build_meta_json(app: &App, viewport: [u32; 2], dark: bool, running_plugins: u
              Route::Draft(_) => "draft",
              Route::Session { .. } => "session",
              Route::Automations => "automations",
 +            Route::MultiAgents => "multi-agents",
++            Route::Usage => "usage",
++            Route::Leaderboard => "leaderboard",
          }
      };
      let window_kind = match app.window.kind {
@@ -6846,10 +8580,10 @@ index 0000000..dfa5ef0
 +}
 diff --git a/crates/agentkit-engine/src/db.rs b/crates/agentkit-engine/src/db.rs
 new file mode 100644
-index 0000000..5c8087f
+index 0000000..774f342
 --- /dev/null
 +++ b/crates/agentkit-engine/src/db.rs
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,456 @@
 +//! The single-writer SQLite handle: lock, PRAGMAs, migrations, transcript revision plumbing,
 +//! backup/restore and the crash-recovery contract.
 +//!
@@ -6908,6 +8642,19 @@ index 0000000..5c8087f
 +    Validation(String),
 +    #[error("forbidden: {0}")]
 +    Forbidden(String),
++}
++
++/// One `agentkit_runs` row's reported usage, as the fork's Usage surface reads it.
++#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct UsageRow {
++    pub created_at_unix_ms: i64,
++    pub model: String,
++    pub input_tokens: i64,
++    pub output_tokens: i64,
++    pub cache_read_tokens: i64,
++    pub cache_write_tokens: i64,
++    pub cost_usd: f64,
 +}
 +
 +/// An open AgentKit database: the lock, the single connection behind a mutex, and the paths.
@@ -7068,6 +8815,35 @@ index 0000000..5c8087f
 +    /// Current per-thread revisions tracked by the connection's temp `agentkit_thread_rev` table.
 +    pub fn thread_revs(&self) -> Result<Vec<(String, i64)>, DbError> {
 +        self.with_conn(transcript_rev::thread_revs)
++    }
++
++    /// Every Multi Agents run's reported token usage, oldest first (the fork's Usage surface
++    /// aggregates these by local day and model: tokens = input + output, cached = cache reads).
++    pub fn usage_rows(&self) -> Result<Vec<UsageRow>, DbError> {
++        self.with_conn(|conn| {
++            let mut stmt = conn.prepare(
++                "SELECT created_at_unix_ms, COALESCE(reported_model, ''), COALESCE(input_tokens, 0),
++                        COALESCE(output_tokens, 0), COALESCE(cache_read_tokens, 0),
++                        COALESCE(cache_write_tokens, 0), COALESCE(cost_usd, 0.0)
++                 FROM agentkit_runs ORDER BY created_at_unix_ms ASC, rowid ASC",
++            )?;
++            let rows = stmt.query_map([], |row| {
++                Ok(UsageRow {
++                    created_at_unix_ms: row.get(0)?,
++                    model: row.get(1)?,
++                    input_tokens: row.get(2)?,
++                    output_tokens: row.get(3)?,
++                    cache_read_tokens: row.get(4)?,
++                    cache_write_tokens: row.get(5)?,
++                    cost_usd: row.get(6)?,
++                })
++            })?;
++            let mut out = Vec::new();
++            for row in rows {
++                out.push(row?);
++            }
++            Ok(out)
++        })
 +    }
 +
 +    /// Items for `thread_id` when its revision moved past `rev`.
@@ -9258,10 +11034,10 @@ index 0000000..51c84fd
 +}
 diff --git a/crates/agentkit-engine/src/engine.rs b/crates/agentkit-engine/src/engine.rs
 new file mode 100644
-index 0000000..dc1e007
+index 0000000..dd7d80a
 --- /dev/null
 +++ b/crates/agentkit-engine/src/engine.rs
-@@ -0,0 +1,876 @@
+@@ -0,0 +1,886 @@
 +//! The engine actor: one thread owns the [`Db`] and the in-memory run state.
 +//!
 +//! UI and MCP callers send an [`EngineCommand`] over an mpsc channel and wait for a
@@ -9473,6 +11249,7 @@ index 0000000..dc1e007
 +        owner_id: String,
 +        text: String,
 +    },
++    UsageRows,
 +}
 +
 +/// What a command answers.
@@ -9721,6 +11498,11 @@ index 0000000..dc1e007
 +            owner_id: owner_id.to_string(),
 +            text: text.to_string(),
 +        })
++    }
++
++    /// Every run's reported token usage (`Db::usage_rows`), for the Usage and Leaderboard pages.
++    pub fn usage_rows(&self) -> Result<Value, EngineError> {
++        self.json(EngineCommand::UsageRows)
 +    }
 +
 +    /// Stop the MCP server, ask the actor to stop (stopping active runs first) and wait for it.
@@ -10048,6 +11830,10 @@ index 0000000..dc1e007
 +            EngineCommand::Tasks { filter } => {
 +                let rows = tasks::list_tasks(&self.db, filter.as_deref(), None, None)?;
 +                Ok(Reply::Json(Value::Array(rows)))
++            }
++            EngineCommand::UsageRows => {
++                let rows = self.db.usage_rows()?;
++                Ok(Reply::Json(serde_json::to_value(rows).unwrap_or(Value::Null)))
 +            }
 +            EngineCommand::CreateTeam { display_name, canonical_root, harness, model } => {
 +                let workspace = teams::create_workspace(
@@ -15598,7 +17384,7 @@ index 0000000..c9f2140
 +}
 diff --git a/crates/agentkit-engine/src/lib.rs b/crates/agentkit-engine/src/lib.rs
 new file mode 100644
-index 0000000..ed536c7
+index 0000000..3765960
 --- /dev/null
 +++ b/crates/agentkit-engine/src/lib.rs
 @@ -0,0 +1,29 @@
@@ -15625,7 +17411,7 @@ index 0000000..ed536c7
 +pub mod paths;
 +
 +pub use browser_bridge::{BrowserBridge, BrowserContext, BrowserTab, NullBrowserBridge};
-+pub use db::{Db, DbError};
++pub use db::{Db, DbError, UsageRow};
 +pub use engine::{
 +    ActorMsg, Engine, EngineChanges, EngineConfig, EngineError, EngineSnapshot, IntoDb,
 +};

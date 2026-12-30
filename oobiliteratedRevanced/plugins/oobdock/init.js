@@ -311,6 +311,42 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.row({ key: "sidebar-brand-links", gap: 6, align: "center", wrap: true }, [
                         brandLink(v, "sidebar-discord-btn", "Discord", "https://discord.gg/ojailbreaks", "accent"),
                         brandLink(v, "sidebar-website-btn", "ojailbreaks", "https://ojailbreaks.com", "status-success"),
+                        v.Memo("oob-brand-whats-new", [changed.Version(), Theme.IsDark() ? "dark" : "light", Theme.Current().id].join(":"), () =>
+                            ui.row(
+                                {
+                                    key: "sidebar-whats-new-btn",
+                                    role: "button",
+                                    label: "What's new",
+                                    help: "What's new in oobliterated",
+                                    helpSide: "top",
+                                    minH: 28,
+                                    px: 8,
+                                    py: 4,
+                                    radius: 8,
+                                    gap: 6,
+                                    align: "center",
+                                    border: "border-base",
+                                    borderWidth: 1,
+                                    fill: "bg-weak",
+                                    hover: "surface-hover",
+                                    press: "surface-press",
+                                    hoverTransition: "instant",
+                                    onPress: () => run("news.open"),
+                                },
+                                [
+                                    ui.box({ key: "sidebar-whats-new-glyph", w: 8, h: 8, radius: 4, fill: "status-success" }),
+                                    ui.text("What's new", {
+                                        key: "sidebar-whats-new-label",
+                                        size: 12,
+                                        weight: "medium",
+                                        lineHeight: 16,
+                                        color: "text-strong",
+                                        noWrap: true,
+                                        dir: "ltr",
+                                    }),
+                                ]
+                            )
+                        ),
                     ]),
                 ])
             ),

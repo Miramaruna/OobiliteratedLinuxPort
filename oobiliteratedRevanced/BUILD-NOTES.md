@@ -312,3 +312,24 @@ Verified: headless `./run.sh --live --scene session --snap` shows `plugin-sessio
 with `oob-split-dock-left/right`; live launch (`./run.sh --live --scene session`, grim) shows
 Freebuff / FreeCode / FreePi / Qoder · Sign in and Shield / Auto JB Off / Updates under the
 composer in a session (`build-artifacts/revanced-session-dock.png`).
+
+## Revanced: Usage, Leaderboard and What's new surfaces (2026-12-30)
+
+- `crates/agentkit-engine/src/{db.rs,engine.rs,lib.rs}`: `UsageRow` (camelCase JSON) and
+  `Db::usage_rows()` reading `agentkit_runs` ordered by `created_at_unix_ms`, exposed as
+  `EngineCommand::UsageRows` / `Engine::usage_rows()`; `db_smoke` and `engine_smoke` pass.
+- `apps/desktop/src/surfaces/usage/{mod.rs,view.rs}`: `USAGE` slot, `UsageFeature`
+  (`usage.open`, `leaderboard.open`, scheduled `usage.poll`), ureq-based leaderboard client
+  (`OOB_LEADERBOARD_URL`, token file `$XDG_DATA_HOME/oobliterated/leaderboard.json`),
+  Usage and Leaderboard pages (fork layout: range/scope chips, totals, model bars, streak +
+  26-week heatmap, personal bests; join/leave + board list).
+- `apps/desktop/src/shell/news.rs`: `NewsFeature`, overlay `dialog.oob_news` rendering the fork
+  changelog (`apps/desktop/assets/oob-changelog.json`), `news.open` command; titlebar button
+  `titlebar-whats-new` and sidebar footer button `sidebar-whats-new-btn` (oobdock plugin).
+- Routes `Route::Usage` / `Route::Leaderboard` added across all exhaustive matches; sidebar
+  entries `sidebar-usage` / `sidebar-leaderboard` in both sidebar implementations; cached
+  regions `usage-panel-region` / `leaderboard-panel-region`; scenes `usage`, `leaderboard`,
+  `news`.
+- Verified: build release-quick EXIT:0; headless scenes render; live `--scene leaderboard
+  --snap --at 3` shows the real board from leaderboard.ojailbreaks.com; live `--scene usage`
+  reads the local agentkit.db without error.
