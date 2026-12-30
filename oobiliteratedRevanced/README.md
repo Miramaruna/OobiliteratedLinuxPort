@@ -269,3 +269,17 @@ Revanced добавляет второй плагин `oobdock`, который 
 - Кастомные скиллы: редактор с названием и многострочными инструкциями, проверки как в форке
   (минимум 2 буквы/цифры, ≤64 KiB, нельзя занять id встроенного скилла, дубликаты по имени).
 - Состояние (added, favourites, custom) — в `$XDG_DATA_HOME/oobliterated/skills.json`.
+
+## Форковая косметика и сайдбар
+
+- `apps/desktop/src/shell/view/oob_art.rs`: точечно-матричный радужный арх-вордмарк на странице
+  New Session (`assets/oob-arch.svgpart`, 640×640, зелёное внешнее кольцо с радужными
+  вкраплениями и белая внутренняя дуга), лаймовый слайм-маскот (`icons/slime.svg`, `ak-slime-body`
+  + `ak-slime-eyes`, 72 px, нижняя часть панели) и снег — 90 точек через GPU `DotCycle`
+  (мерцание, 8 Гц, замирает при reduced motion).
+- Сайдбар: порядок как в форке — New session (с иконкой `+`), Home, Multi Agents, Usage,
+  Leaderboard, Skills, Automations; в списке навигации тот же порядок.
+- `oobdock`: убран слот `home-dock` (`home.main`) — в форке на Home нет дока, док остаётся под
+  композером черновика и в сессии.
+- Headless-снимки: `--scene draft`, `--scene home`, `--scene usage` →
+  `build-artifacts/revanced-{draft,home,usage}-cosmetic.png`.

@@ -359,10 +359,4 @@ module.exports = plugin.defineWindow((ctx) => {
         render: (v) => renderDock(v, "split"),
     });
 
-    ctx.AddSlot({
-        id: "home-dock",
-        at: "home.main",
-        order: 5,
-        render: (v) => renderDock(v, "home"),
-    });
 });

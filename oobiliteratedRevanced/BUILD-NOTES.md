@@ -359,3 +359,20 @@ at the end of the `## Deliverable Standard` / `## Deliverables` line) and writte
   fork genre counts; headless script clicks open detail and Add → `skill-remove-detail`, custom
   editor shows the fork validation error; artifacts `revanced-skills-headless.{png,json}`,
   `revanced-skills-detail.png`.
+
+## Revanced: fork cosmetics (arch wordmark, slime mascot, snow) and sidebar order (2026-12-30)
+
+- `apps/desktop/src/shell/view/oob_art.rs`: `ARCH` icon from `assets/oob-arch.svgpart` (generated
+  dot-matrix rainbow arch: grid dots on the half-ring, green outer band with rainbow specks,
+  white/grey inner band, faint grey halo), `SLIME` icon from the fork's `ak-slime-body` /
+  `ak-slime-eyes` paths, `snow()` GPU `DotCycle` layer (90 dots, 8 Hz opacity cycles, reduced
+  motion holds), `slime(panel_w, panel_h)` absolute mascot and `shows_slime` (hidden on Session
+  and Draft where the composer/dock occupy that space).
+- `shell/view/draft.rs`: New Session wordmark is the fork arch unless the upstream egg is live;
+  `shell/view/mod.rs`: snow overlay on `window-column` and slime on the main panel for
+  Home/Usage/Leaderboard/Skills/MultiAgents/Automations.
+- `shell/view/sidebar.rs` / `shell/navigation/list.rs`: fork order (New session with `+`,
+  Home, Multi Agents, Usage, Leaderboard, Skills, Automations); `plugins/oobdock/init.js` no
+  longer registers `home-dock` (fork Home has no dock).
+- Verified: build EXIT:0; `--scene draft` shows arch + snow + split dock; `--scene home` shows
+  fork Home layout with slime + snow and no dock; `--scene usage` unchanged plus cosmetics.
