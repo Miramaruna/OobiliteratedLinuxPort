@@ -401,3 +401,15 @@ at the end of the `## Deliverable Standard` / `## Deliverables` line) and writte
   запуск сцены без скрипта снова показывает снег. Артефакты:
   `build-artifacts/revanced-settings-snow.{png,json}`,
   `build-artifacts/revanced-settings-snow-off.{png,json}`. Патч перегенерирован (127 файлов).
+
+## Revanced: тема по умолчанию — `oobliterated Carbon Emerald` (2026-12-30)
+
+- `features/settings/src/lib.rs`: `Settings::default().theme` теперь `"olliecode:carbon-emerald"`
+  (одна из 7 форковых curated-тем, которые плагин `olliecode` регистрирует через `ctx.AddTheme`;
+  в пикере они уже есть с id `olliecode:carbon-emerald` … `olliecode:paper-light` и именами
+  «oobliterated …»). `theme_id()` сохраняет id с `:`; при отсутствии плагина `themes::index`
+  падает на дефолтную `oc-2`.
+- Verified: build EXIT:0; `--scene home` и `--scene settings-appearance` рендерятся в палитре
+  carbon-emerald (фон `#0a0c10`, `px(700,60)` = `(10,12,16)` как в `/tmp/fork-draft.png`),
+  в Appearance select выбрано «oobliterated Carbon Emerald»; артефакты
+  `build-artifacts/revanced-home-carbon.png`, `build-artifacts/revanced-settings-carbon.{png,json}`.

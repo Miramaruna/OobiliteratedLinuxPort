@@ -290,6 +290,10 @@ Revanced добавляет второй плагин `oobdock`, который 
   и `app_control` как `"snow"`.
 - `oobdock`: убран слот `home-dock` (`home.main`) — в форке на Home нет дока, док остаётся под
   композером черновика и в сессии.
+- Тема по умолчанию — `olliecode:carbon-emerald` («oobliterated Carbon Emerald»), как в форке;
+  7 curated-тем форка (`carbon-emerald`, `graphite-matte`, `warm-titanium`, `stealth-amber`,
+  `arctic-steel`, `signal-olive`, `paper-light`) регистрирует плагин `olliecode` и они видны в
+  конце пикера тем.
 - Headless-снимки: `--scene draft`, `--scene home`, `--scene usage` →
   `build-artifacts/revanced-{draft,home,usage}-cosmetic.png`; `--scene settings-appearance` →
   `build-artifacts/revanced-settings-snow.png` (строка Snow), скрипт-клик по `snow-switch` →
