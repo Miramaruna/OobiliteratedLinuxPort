@@ -538,6 +538,18 @@ index 70fe717..69e1b7e 100644
      };
      let c = all(app).into_iter().find(|c| !c.by_address() && c.key == server.as_str() && c.rec.state != ServerState::Ready)?;
      crate::plugin_host::surfaces::server_cover(app, p, &c.key, &c.rec, &tab)
+diff --git a/apps/desktop/src/plugin_host/native/app_control.rs b/apps/desktop/src/plugin_host/native/app_control.rs
+index 5f71517..71412e1 100644
+--- a/apps/desktop/src/plugin_host/native/app_control.rs
++++ b/apps/desktop/src/plugin_host/native/app_control.rs
+@@ -213,6 +213,7 @@ fn public_settings_json(st: &Settings) -> Value {
+         m.insert("questionComposer".into(), json!(st.question_composer()));
+         m.insert("sidebarSections".into(), json!(st.sidebar_sections()));
+         m.insert("smoothTimelineV2".into(), json!(st.smooth_timeline()));
++        m.insert("snow".into(), json!(st.snow()));
+         m.insert("readability".into(), json!(st.readability()));
+         m.insert("styledMenus".into(), json!(st.styled_menus()));
+         m.insert("snoozeTabs".into(), json!(st.snooze_tabs()));
 diff --git a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs b/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
 index 57d7f24..fe3a2d7 100644
 --- a/apps/desktop/src/plugin_host/runtime/dormant_sweep/activity.rs
@@ -1120,7 +1132,7 @@ index 68eae06..cf36052 100644
      if stacked {
          return col()
 diff --git a/apps/desktop/src/shell/view/mod.rs b/apps/desktop/src/shell/view/mod.rs
-index ad36301..0335c9e 100644
+index ad36301..b5893d5 100644
 --- a/apps/desktop/src/shell/view/mod.rs
 +++ b/apps/desktop/src/shell/view/mod.rs
 @@ -31,6 +31,7 @@ mod narrow;
@@ -1183,12 +1195,15 @@ index ad36301..0335c9e 100644
      let panel = if area.inset_l + area.inset_r + area.inset_b > 0.0 || sb.narrow_bleed_x {
          surface(col().key("panel-frame").pl(area.inset_l).pr(area.inset_r).pb(sb.panel_pb)).child(page.grow(1.0).w_full().min_h(0.0))
      } else {
-@@ -655,7 +674,7 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
+@@ -655,7 +674,10 @@ fn shell(s: &App, cx: &mut Cx<App>, zoom: f32) -> El {
          .children(right.elements);
      // One unconditional shape whether `window.right` / `window.bottom` hold anything or not: a
      // plugin filling its slot mustn't move `window-main` under a new path and reset scroll views.
 -    let window = col().key("window-column").w_full().h_full().child(body).children(bottom.elements).children(touch_bar).pb(foot_clear);
-+    let window = col().key("window-column").w_full().h_full().child(body).children(bottom.elements).children(touch_bar).child(oob_art::snow(p)).pb(foot_clear);
++    let mut window = col().key("window-column").w_full().h_full().child(body).children(bottom.elements).children(touch_bar).pb(foot_clear);
++    if s.settings.snow() {
++        window = window.child(oob_art::snow(p));
++    }
      let window = if p.bg_deep.a < 1.0 { window.fill(p.bg_deep) } else { window };
      // The web app's `#root` is `p-px` (`packages/app/index.html`; Desktop's renderer isn't): the
      // whole shell sits 1 pt in from the page's edges, and the panels' shadows end there, as `<main>`'s
@@ -8664,6 +8679,18 @@ index 176073f..275bff2 100644
  
  /// Typed restart failure mapped onto localized toast descriptions at render time.
  #[derive(Clone, Debug, PartialEq, Eq)]
+diff --git a/apps/desktop/src/workspace/system/export_logs/diagnostics.rs b/apps/desktop/src/workspace/system/export_logs/diagnostics.rs
+index d3d8b62..065b1d8 100644
+--- a/apps/desktop/src/workspace/system/export_logs/diagnostics.rs
++++ b/apps/desktop/src/workspace/system/export_logs/diagnostics.rs
+@@ -273,6 +273,7 @@ fn build_settings_json(st: &Settings) -> Value {
+     s.insert("pinchZoom".into(), st.pinch_zoom.into());
+     s.insert("readability".into(), st.readability().into());
+     s.insert("smoothTimelineV2".into(), st.smooth_timeline().into());
++    s.insert("snow".into(), st.snow().into());
+     s.insert("styledMenus".into(), st.styled_menus().into());
+     s.insert("timelineTiles".into(), st.timeline_tiles().into());
+     s.insert("tabLayout".into(), st.tab_layout.name().into());
 diff --git a/apps/desktop/src/workspace/system/export_logs/perf_v1.rs b/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
 index 77ec055..2cac092 100644
 --- a/apps/desktop/src/workspace/system/export_logs/perf_v1.rs
@@ -20801,6 +20828,32 @@ index 26926e1..a1360c8 100644
    "voice.call": "Call",
    "voice.captions.hide": "Hide captions",
    "voice.captions.show": "Show captions",
+diff --git a/crates/opencode-i18n/locales/rune/en.json b/crates/opencode-i18n/locales/rune/en.json
+index 4ee312b..96a82c2 100644
+--- a/crates/opencode-i18n/locales/rune/en.json
++++ b/crates/opencode-i18n/locales/rune/en.json
+@@ -397,6 +397,8 @@
+   "rune.settings.experimental.row.snoozeTabs.title": "Snooze tabs",
+   "rune.settings.experimental.row.smoothTimeline.description": "Ease pending and queued messages into place as they arrive.",
+   "rune.settings.experimental.row.smoothTimeline.title": "Smooth timeline",
++  "rune.settings.experimental.row.snow.description": "Let snow fall on the New Session screen.",
++  "rune.settings.experimental.row.snow.title": "Snow",
+   "rune.settings.experimental.row.styledMenus.description": "Draw menus and context menus in the app's theme instead of native macOS menus.",
+   "rune.settings.experimental.row.styledMenus.title": "Styled menus",
+   "rune.settings.experimental.row.timelineTiles.description": "Show subagents, background scripts, shells, and notices with 22 pt outline icon tiles and corner status pips.",
+diff --git a/crates/opencode-i18n/locales/rune/ru.json b/crates/opencode-i18n/locales/rune/ru.json
+index 77a270b..adba7a3 100644
+--- a/crates/opencode-i18n/locales/rune/ru.json
++++ b/crates/opencode-i18n/locales/rune/ru.json
+@@ -182,6 +182,8 @@
+   "rune.session.untitled": "Сессия без названия",
+   "rune.settings.experimental.row.smoothTimeline.description": "Плавно перемещать ожидающие и поставленные в очередь сообщения на место по мере поступления.",
+   "rune.settings.experimental.row.smoothTimeline.title": "Плавная лента",
++  "rune.settings.experimental.row.snow.description": "Пусть снег падает на экране новой сессии.",
++  "rune.settings.experimental.row.snow.title": "Снег",
+   "rune.settings.general.row.terminalMarks.description": "Запускает {{shell}} со скриптом, который отмечает каждую команду, её результат и папку, чтобы переходить между ними. Ваш профиль не меняется.",
+   "rune.settings.general.row.terminalMarks.descriptionBash": "Запускает {{shell}} со скриптом, который отмечает каждую команду, её результат и папку, чтобы переходить между ними. Ваши файлы запуска не меняются. Только для сервера на этом компьютере.",
+   "rune.settings.general.row.terminalMarks.descriptionCmd": "Запускает cmd с приглашением, которое отмечает каждую команду и её папку, чтобы переходить между ними. cmd не сообщает, чем закончилась команда. Ваше приглашение сохраняется.",
 diff --git a/crates/opencode-plugin-runtime/src/theme.rs b/crates/opencode-plugin-runtime/src/theme.rs
 index c3a1bbd..3abde46 100644
 --- a/crates/opencode-plugin-runtime/src/theme.rs
@@ -20886,6 +20939,74 @@ index 01ba801..c780535 100644
  }
  
  fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
+diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
+index 8e648d9..41a456d 100644
+--- a/features/settings/src/lib.rs
++++ b/features/settings/src/lib.rs
+@@ -113,6 +113,8 @@ pub struct Settings {
+     pub sidebar_sections: Option<bool>,
+     /// Appearance › Smooth timeline motion (`smoothTimelineV2`, default true). Read [`Settings::smooth_timeline`].
+     pub smooth_timeline: Option<bool>,
++    /// Appearance › Snow (`snow`, default true): let snow fall on the New Session screen. Read [`Settings::snow`].
++    pub snow: Option<bool>,
+     /// High-readability timeline (`readability`, default false): calibrated contrast, prose measure, and tuned typography.
+     pub readability: Option<bool>,
+     /// Experimental › Styled menus (`styledMenus`, macOS, default true): draw in-window `menu-v2`
+@@ -237,6 +239,7 @@ impl Default for Settings {
+             tab_groups: None,
+             sidebar_sections: None,
+             smooth_timeline: None,
++            snow: None,
+             readability: None,
+             styled_menus: None,
+             snooze_tabs: None,
+@@ -292,6 +295,7 @@ impl Settings {
+             if let Some(on) = self.question_composer { m.insert("questionComposer".into(), json!(on)); }
+             if let Some(on) = self.sidebar_sections { m.insert("sidebarSections".into(), json!(on)); }
+             if let Some(on) = self.smooth_timeline { m.insert("smoothTimelineV2".into(), json!(on)); }
++            if let Some(on) = self.snow { m.insert("snow".into(), json!(on)); }
+             if let Some(on) = self.readability { m.insert("readability".into(), json!(on)); }
+             if let Some(on) = self.styled_menus { m.insert("styledMenus".into(), json!(on)); }
+             if let Some(on) = self.snooze_tabs { m.insert("snoozeTabs".into(), json!(on)); }
+@@ -407,6 +411,7 @@ impl Settings {
+             tab_groups: v["tabGroups"].as_bool(),
+             sidebar_sections: v["sidebarSections"].as_bool(),
+             smooth_timeline: v["smoothTimelineV2"].as_bool(),
++            snow: v["snow"].as_bool(),
+             readability: v["readability"].as_bool(),
+             styled_menus: v["styledMenus"].as_bool(),
+             snooze_tabs: v["snoozeTabs"].as_bool(),
+diff --git a/features/settings/src/pages/appearance.rs b/features/settings/src/pages/appearance.rs
+index 6828d19..28ec004 100644
+--- a/features/settings/src/pages/appearance.rs
++++ b/features/settings/src/pages/appearance.rs
+@@ -234,7 +234,17 @@ const SMOOTH_TIMELINE: PreferenceRow = PreferenceRow::switch(
+ .read_host(|host| host.settings().effective_smooth_timeline(host.is_settled_software()))
+ .keywords("motion animation pending working queue steer tray delivery");
+ 
+-pub(crate) const PREFERENCES: &[PreferenceRow] = &[COLOR_SCHEME, REDUCE_MOTION, SMOOTH_TIMELINE];
++const SNOW: PreferenceRow = PreferenceRow::switch(
++    PreferencePage::Appearance,
++    PreferenceKey::new("settings-snow", "snow-switch"),
++    key!("rune.settings.experimental.row.snow.title"),
++    key!("rune.settings.experimental.row.snow.description"),
++    Settings::snow,
++    |x, on| x.snow = Some(on),
++)
++.keywords("snow snowfall christmas festive winter background");
++
++pub(crate) const PREFERENCES: &[PreferenceRow] = &[COLOR_SCHEME, REDUCE_MOTION, SMOOTH_TIMELINE, SNOW];
+ 
+ fn pick_text_renderer(s: &mut dyn SettingsHost, id: &str, _tx: &mut Tx) {
+     s.set_text_renderer(TextRenderer::parse(Some(id)));
+@@ -348,6 +358,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+         ),
+         preferences::render_row(s, p, &REDUCE_MOTION),
+         preferences::render_row(s, p, &SMOOTH_TIMELINE),
++        preferences::render_row(s, p, &SNOW),
+         (
+             "settings-text-renderer",
+             setting(
 diff --git a/features/settings/src/pages/general.rs b/features/settings/src/pages/general.rs
 index 73a1fd0..2765e92 100644
 --- a/features/settings/src/pages/general.rs
@@ -20899,6 +21020,22 @@ index 73a1fd0..2765e92 100644
      let words = t!("settings.helpFeedback");
      row()
          .key("settings-help-feedback")
+diff --git a/features/settings/src/prefs.rs b/features/settings/src/prefs.rs
+index 146995f..c5fd865 100644
+--- a/features/settings/src/prefs.rs
++++ b/features/settings/src/prefs.rs
+@@ -283,6 +283,11 @@ impl crate::Settings {
+         self.smooth_timeline.unwrap_or(true)
+     }
+ 
++    /// Appearance › Snow (`snow`): on by default unless turned off.
++    pub fn snow(&self) -> bool {
++        self.snow.unwrap_or(true)
++    }
++
+     /// Effective smooth timeline state for a window on `settled_software`: honors any explicit
+     /// `smoothTimelineV2` user preference (`Some(true)` / `Some(false)`), adapts unset defaults to
+     /// `false` on settled software renderers, and keeps `true` on hardware GPUs and pending
 diff --git a/features/updater/src/lib.rs b/features/updater/src/lib.rs
 index 96cbb3d..c8168af 100644
 --- a/features/updater/src/lib.rs

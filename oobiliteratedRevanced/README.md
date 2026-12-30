@@ -144,10 +144,12 @@
 - [x] Футер сайдбара как в форке (`plugin-sidebar-footer` / `sidebar-brand-links`):
   кнопки `sidebar-discord-btn` (Discord → discord.gg/ojailbreaks) и `sidebar-website-btn`
   (ojailbreaks → ojailbreaks.com) добавлены слотом `sidebar.section` в плагин `oobdock`
-- [ ] Остальные форковые фичи десктопа: What's New / changelog форка (`shell/news.rs`),
-  папки/пины чатов (`shell/tabs/chat_org.rs`), Oobliterated Skill Vault (`surfaces/skills`),
-  `surfaces/usage`, обои/косметика (`wallpaper.rs`, `logo_ring.rs`, `slime_*.rs`, `snow.rs`),
-  `folder_trust.rs`, `agent_alerts.rs`, голос Whisper под Linux
+- [x] What's New / changelog форка (`shell/news.rs`), Oobliterated Skill Vault
+  (`surfaces/skills`, 456 скиллов), `surfaces/usage` (Usage + Leaderboard), косметика
+  (`oob_art.rs`: арх-вордмарк, слайм, снег), порядок сайдбара и кнопка Skills в split-dock
+- [ ] Остальные форковые фичи десктопа: папки/пины чатов (`shell/tabs/chat_org.rs`),
+  обои/темы (`wallpaper.rs`, `logo_ring.rs`), `folder_trust.rs`, `agent_alerts.rs`,
+  голос Whisper под Linux, контролы композера (Think/Auto/Bypass/Skills)
 - [ ] Форковый апдейтер/R2-фид на уровне десктопа (плагин `olliecode` уже умеет `r2-updates`)
 
 ## Запуск
@@ -279,7 +281,16 @@ Revanced добавляет второй плагин `oobdock`, который 
   (мерцание, 8 Гц, замирает при reduced motion).
 - Сайдбар: порядок как в форке — New session (с иконкой `+`), Home, Multi Agents, Usage,
   Leaderboard, Skills, Automations; в списке навигации тот же порядок.
+- Настройка снега как в форке: Settings › Appearance → переключатель **Snow** («Let snow fall
+  on the New Session screen.», `settings-snow` / `snow-switch`, по умолчанию включён).
+  `Settings::snow` (`"snow"` в `settings.json`, `Settings::snow()` в `prefs.rs`), строка
+  `PreferenceRow::switch` в `features/settings/src/pages/appearance.rs`, ключи
+  `rune.settings.experimental.row.snow.{title,description}` в локалях `en`/`ru`; слой снега
+  `oob_art::snow()` рендерится только при `s.settings.snow()`. Экспортируется в diagnostics
+  и `app_control` как `"snow"`.
 - `oobdock`: убран слот `home-dock` (`home.main`) — в форке на Home нет дока, док остаётся под
   композером черновика и в сессии.
 - Headless-снимки: `--scene draft`, `--scene home`, `--scene usage` →
-  `build-artifacts/revanced-{draft,home,usage}-cosmetic.png`.
+  `build-artifacts/revanced-{draft,home,usage}-cosmetic.png`; `--scene settings-appearance` →
+  `build-artifacts/revanced-settings-snow.png` (строка Snow), скрипт-клик по `snow-switch` →
+  `build-artifacts/revanced-settings-snow-off.{png,json}` (слой `oob-snow` исчезает).

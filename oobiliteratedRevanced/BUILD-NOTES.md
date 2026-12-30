@@ -376,3 +376,28 @@ at the end of the `## Deliverable Standard` / `## Deliverables` line) and writte
   longer registers `home-dock` (fork Home has no dock).
 - Verified: build EXIT:0; `--scene draft` shows arch + snow + split dock; `--scene home` shows
   fork Home layout with slime + snow and no dock; `--scene usage` unchanged plus cosmetics.
+
+## Revanced: настройка Snow в Settings › Appearance (2026-12-30)
+
+- `features/settings/src/lib.rs`: поле `pub snow: Option<bool>` (`None` по умолчанию),
+  сериализация `"snow"` в `to_json` и чтение `v["snow"].as_bool()` в `from_json`.
+- `features/settings/src/prefs.rs`: `Settings::snow()` → `self.snow.unwrap_or(true)` (снег
+  включён по умолчанию, как в форке).
+- `features/settings/src/pages/appearance.rs`: строка `SNOW` — `PreferenceRow::switch` с
+  ключами `settings-snow` / `snow-switch`, текстами
+  `rune.settings.experimental.row.snow.title` = «Snow» и `...snow.description` = «Let snow
+  fall on the New Session screen.», keywords `snow snowfall christmas festive winter
+  background`; добавлена в `PREFERENCES` и в список `render_row` под `SMOOTH_TIMELINE`.
+- `crates/opencode-i18n/locales/rune/{en,ru}.json`: ключи `rune.settings.experimental.row.snow.title`
+  и `.description`.
+- `apps/desktop/src/shell/view/mod.rs`: `oob_art::snow(p)` добавляется в `window-column` только
+  при `s.settings.snow()`.
+- `apps/desktop/src/workspace/system/export_logs/diagnostics.rs` и
+  `apps/desktop/src/plugin_host/native/app_control.rs`: экспорт `"snow"` рядом с
+  `smoothTimelineV2`.
+- Verified: build release-quick EXIT:0; `--scene settings-appearance` рендерит строку Snow
+  («Let snow fall on the New Session screen.», `snow-switch`) и слой `oob-snow`; скрипт-клик
+  `snow-switch` убирает `oob-snow` из дерева (`revanced-settings-snow-off.json`); повторный
+  запуск сцены без скрипта снова показывает снег. Артефакты:
+  `build-artifacts/revanced-settings-snow.{png,json}`,
+  `build-artifacts/revanced-settings-snow-off.{png,json}`. Патч перегенерирован (127 файлов).
