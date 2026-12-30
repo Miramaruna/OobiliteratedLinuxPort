@@ -281,16 +281,46 @@ Revanced добавляет второй плагин `oobdock`, который 
   (мерцание, 8 Гц, замирает при reduced motion).
 - Сайдбар: порядок как в форке — New session (с иконкой `+`), Home, Multi Agents, Usage,
   Leaderboard, Skills, Automations; в списке навигации тот же порядок.
-- Карточка **Custom Themes** в Appearance (как в форке): заголовок «Custom Themes», описание
-  «Build and save your own color themes — saved themes also appear in the main Theme picker above.»,
-  6 пресетов (Crimson Noir, Cyber Emerald, Ultraviolet, Solar Amber, Frost Cyan, Pure Obsidian),
-  поля Name / Canvas / Surface / Accent / Text, кнопка «Save & Apply», валидация
-  («Enter a theme name first.», «Use valid hex colors like #0d0e12 and #34d399.»), сохранённые
-  темы (`Saved Custom Themes`: Apply/Active/Delete) и регистрация `custom-*` тем в пикере;
-  хранение в `settings.json` (`customThemes`), при удалении активной темы — откат на
-  `olliecode:carbon-emerald`. Ключи: `ollie-custom-themes-card`, `ct-presets`, `ct-preset-*`,
-  `ct-name-input`, `ct-save-btn`, `ct-input-{bg,surface,accent,text}`, `ct-error`, `ct-saved-*`,
-  `ct-apply-*`, `ct-del-*`.
+- Appearance extras как в форке (точный порт по декомпиляции/рантайму форка, ключи и метрики
+  из §6 handoff):
+  - **Custom Themes** (`ollie-custom-themes-card`): заголовок «Custom Themes», описание
+    «Build and save your own color themes — saved themes also appear in the main Theme picker above.»,
+    6 пресетов (`ct-preset-Crimson Noir` … `ct-preset-Pure Obsidian`, свотч 10×10 r3, fill
+    `preset.bg`, border `preset.accent`), строка `ct-name-row` (`ct-name-input` с accessible
+    label «Theme name» и начальным значением «My Custom Theme», `ct-save-btn` «Save & Apply» /
+    «Save & Apply Theme»), 4 строки цветов `ct-row-{bg,surface,accent,text}` (`ct-input-*`,
+    начальные `#0c0d12`/`#14161f`/`#34d399`/`#f0f1f4`, свотч 18×18 r4), список `ct-saved-list`
+    в обратном порядке (`ct-saved-{id}`, `ct-apply-{id}` Active/Apply, `ct-del-{id}` — иконка
+    корзины 24×24). Валидация: пустое имя → «Enter a theme name first.», невалидный hex →
+    «Use valid hex colors like #0d0e12 and #34d399.»; нормализация `#` (`fff` → `#fff`, регистр
+    сохраняется); slug `custom-<slug>` (ASCII alnum lowercase, каждый прочий символ → `-` без
+    схлопывания, обрезка краёв, пустой → 16 hex FNV-1a 64 от UTF-8 имени); замена
+    существующего id на месте; успех → `Saved & applied custom theme "<name>".`; при удалении
+    активной темы — откат на `oc-2` («oobliterated»). Пресет ставит имя и цвета, статус не
+    очищает; Apply/Delete/тумблеры статус тоже не очищают.
+  - **Custom Background (Image & Live MP4 Video)** (`ollie-wallpaper-card`): файловая строка
+    `wp-file-bar` (по умолчанию «No custom background selected» + `wp-upload-btn` «Upload
+    Image / MP4…» с zenity-диалогом «Choose background image or MP4 video» и фильтрами
+    «Images & Videos» / «Images» / «Videos (MP4 / MOV / WebM)»; выбранное состояние — точка
+    16×16, имя файла, бейдж «IMAGE» / «MP4 LIVE VIDEO», `wp-clear-btn` «Remove Background»),
+    строки опций `wp-contrast-row` (Auto-Invert (Live)/Light Text/Dark Text), `wp-vis-row`
+    (Clear/Balanced/Frosted/Subtle), `wp-blur-row` (Off/Soft/Glass); дефолты — Auto-Invert,
+    Balanced, Off.
+  - Статус — одна строка внизу `ollie-wallpaper-card` (11.5/500/lh16, цвет `p.accent`, только
+    когда задана); пресет/Apply/Delete/переключатели её не очищают.
+  - Токены кастомной темы (ровно 21 ключ, линейный RGB):
+    `background-bg-{deep,base,layer-01,layer-02,layer-03,accent}`,
+    `text-text-{base,muted,faint,accent,accent-hover,contrast}`,
+    `icon-icon-{base,muted,faint,accent,accent-hover}`,
+    `border-border-{base,muted,strong,focus}` (bg_deep ×0.72 dark / ×0.95 light, layer2/3
+    +6%/+12% к lift, muted/faint mix 0.30/0.52 к bg, accent-hover +14%/+12%, border alpha
+    0.16/0.09/0.26, focus accent 0.85, fallback `#14171c`, формат 6/8 hex); темы `custom-*` в
+    пикере идут после desktop-тем и `olliecode:*`.
+  - Хранение: `opencode.global.dat` › `olliecode.custom_themes` (JSON-массив `{id,name,bg,
+    surface,accent,text}`) и `olliecode.wallpaper` (`{path,kind,visibility,blur,contrast}`,
+    kind выводится из расширения при отсутствии/невалидности); старый `customThemes` из
+    `rune.settings` больше не пишется/не читается. Рендер обоев (image/MP4, Auto-Invert,
+    blur/overlay) — следующий батч, здесь UI + персист + файловый диалог.
 - Настройка снега как в форке: Settings › Appearance → переключатель **Snow** («Let snow fall
   on the New Session screen.», `settings-snow` / `snow-switch`, по умолчанию включён).
   `Settings::snow` (`"snow"` в `settings.json`, `Settings::snow()` в `prefs.rs`), строка

@@ -443,3 +443,61 @@ at the end of the `## Deliverable Standard` / `## Deliverables` line) and writte
   появляется `settings-theme-opt-custom-neon-test`; Delete → список пуст, тема возвращается на
   «oobliterated Carbon Emerald». Артефакты: `build-artifacts/revanced-settings-customthemes.{png,json}`,
   `build-artifacts/revanced-customtheme-saved.{png,json}`. Патч перегенерирован.
+
+## Revanced: Appearance extras — точный порт Custom Themes + Custom Background (2026-12-30)
+
+Заменена приблизительная карточка Custom Themes (коммит `1b84cbe`) на точный порт экстра-карточек
+Appearance из форка (`sub_141A21BB0`, `sub_141A3ECE0`, `sub_14193F9F0`, `sub_141941CA0`,
+`sub_141A1F760`, `sub_141A44F70`).
+
+- `crates/opencode-ui/src/{themes.rs,themes/web.rs}`: `Info.custom_owned`, порядок тем
+  desktop → plugin → custom, `CustomThemeEntry`, `sync_custom_themes()` (оверлей токенов поверх
+  `oc-2`, пересборка списка только при изменении, `GENERATION`, чистка palette cache).
+- `features/settings/src/lib.rs`: `WallpaperKind {None,Image,Video}` + `infer(path)`
+  (mp4/m4v/mov/mkv/webm → video; png/jpg/jpeg/gif/bmp/webp → image),
+  `WallpaperVisibility {Clear,Balanced,Frosted,Subtle}`, `WallpaperBlur {Off,Soft,Glass}`,
+  `WallpaperContrast {AutoInvert,Light,Dark}`, `Wallpaper {path,kind,visibility,blur,contrast}`
+  (`selected()`, `to_value`/`from_value` с JSON-ключами `path,kind,visibility,blur,contrast` и
+  inference kind по расширению); `Settings::wallpaper`, `Settings::custom_themes` (in-memory,
+  не в `rune.settings`); `custom_theme_tokens()` — ровно 21 токен по формулам форка в линейном
+  RGB (bg_deep ×0.72 dark / ×0.95 light; layer2/3 = mix(surface,lift,0.06/0.12); muted/faint =
+  mix(text,bg,0.30/0.52); accent-hover = mix(accent,lift,0.14/0.12); border_base/muted/strong =
+  lift alpha 0.16/0.09/0.26; border_focus = accent alpha 0.85; fallback `#14171c`; формат 6/8
+  hex); `save_custom_themes()` / `save_wallpaper()`.
+- `features/settings/src/stored.rs`: ключи `olliecode.custom_themes` (JSON-массив) и
+  `olliecode.wallpaper` (JSON-объект) в namespace `opencode.global.dat`; `load()` синхронизирует
+  custom-темы до `Settings::from_json`, чтобы активный `custom-*` корректно восстанавливался
+  при старте.
+- `features/settings/src/pages/appearance.rs`: `CustomThemes { name, bg, surface, accent, text,
+  status }` с начальными значениями `My Custom Theme` / `#0c0d12` / `#14161f` / `#34d399` /
+  `#f0f1f4`; `ct_slug` + `fnv1a64` (offset `0xcbf29ce484222325`, prime `0x100000001b3`),
+  `ct_normalize_color` (`#rgb`/`#rrggbb`/`#rrggbbaa`, регистр сохраняется), `ct_save` (статусы,
+  in-place replace, persist, sync, `set_theme`), `ct_apply`, `ct_delete` (откат активной на
+  `oc-2`), `ct_apply_preset` (имя + цвета, статус не трогает); карточки
+  `ollie-custom-themes-card` и `ollie-wallpaper-card` в `ollie-appearance-extras` (gap 16) с
+  точными ключами/метриками/стилями: card radius 10, padding 16, gap 12, border 1.0
+  `p.border_muted`; заголовки 13.5/600/lh18, описания 12/440/lh17; пресеты h26 r6 px9 gap6
+  (свотч 10×10 r3), name-row h30, save-btn h30 r6 fill layer2, color-row 339×28 gap6 (свотч
+  18×18 r4), saved row h34 r6 px10 gap8 (active layer2/border, иначе bg_base/border_muted,
+  3 свотча 12×12 r3 bg/accent/text, только первый с border), apply-btn h26 r6 px10, del-btn
+  24×24 r5 transparent без border (иконка `OUTLINE_TRASH` 13), список в обратном порядке;
+  wallpaper: file-bar h48 r8 fill bg_base px10 gap10, upload/clear кнопки h28 r6 px12 fill
+  layer2, опции h26 r6 px10 (selected layer2/border/580/text, иначе layer1/border_muted/460/
+  muted), статус 11.5/500/lh16 `p.accent` последним ребёнком wallpaper-card; upload через
+  `zenity --file-selection` с title «Choose background image or MP4 video» и фильтрами
+  «Images & Videos» / «Images» / «Videos (MP4 / MOV / WebM)».
+- Проверено headless (`--scene settings-appearance --size 1440x1600 --scale 1`): высоты
+  extras 505 = custom 229 + gap 16 + wallpaper 260; с 1/2/7 темами card 301/341/541; со
+  статусом wallpaper 288 (+28), extras 533/605/645; ключи и цвета совпадают с §6.3.
+  Скрипты: сохранение (`Saved & applied custom theme "My Custom Theme".`, активная тема
+  `custom-my-custom-theme`, токены `#14161f`/`#49494c`/`#cdced1`/`#adaeb1`/`#ffffff29`/
+  `#ffffff17`), две темы (новые сверху), apply (возврат палитры A, статус сохранён), delete
+  active (откат на `oc-2`, fill `#242424`, accent `#a2bcff`, статус сохранён), delete
+  inactive, slug edge cases (`!!!` → `bbe43c17ca866be2`, `Тест Привет` →
+  `ab153154ba4dc565`, `Hello, World!!` → `hello--world`, `A  B--C` → `a--b--c`, `Trim  Me` →
+  `trim--me`, `UltravioletNeon Test` → `ultravioletneon-test`, `SrcCheck` → `srccheck`),
+  замена id на месте, пресет (не очищает статус), пустое имя / невалидный hex (статус-accent,
+  без списка), нормализация `fff`/`#ABC`/`#34d399ff` и light-ветка (`#00000017`), тумблеры
+  wallpaper (дефолты Auto-Invert/Balanced/Off, выбор сохраняется, статус не очищается), upload
+  с подменённым zenity (IMAGE / MP4 LIVE VIDEO, `wp-clear-btn` возвращает дефолт), порядок
+  пикера (`oc-2` → desktop → `olliecode:*` → `custom-*`). Патч перегенерирован, бинарь скопирован.

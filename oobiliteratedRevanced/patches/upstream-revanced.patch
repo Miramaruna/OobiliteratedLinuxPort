@@ -20883,19 +20883,106 @@ index 4ac77f1..9dacca8 100644
  /// A write's outcome, for [`write_trouble`]: `error` is the failure's words, `full` when it says
  /// the disk is full.
 diff --git a/crates/opencode-ui/src/themes.rs b/crates/opencode-ui/src/themes.rs
-index ab89e1a..7f4d564 100644
+index ab89e1a..1bc8277 100644
 --- a/crates/opencode-ui/src/themes.rs
 +++ b/crates/opencode-ui/src/themes.rs
-@@ -188,7 +188,7 @@ fn desktop() -> &'static [Arc<Info>] {
+@@ -25,6 +25,7 @@ pub struct Info {
+     pub id: String,
+     pub name: String,
+     plugin_owned: bool,
++    custom_owned: bool,
+     tokens: Tokens,
+ }
+ 
+@@ -188,8 +189,8 @@ fn desktop() -> &'static [Arc<Info>] {
          }
          let asset = |json| Tokens::Asset { json, read: RwLock::new(None) };
          let default = list.iter().find(|(h, _)| h.id == DEFAULT).map_or_else(|| Tokens::Given(Default::default()), |(_, json)| asset(*json));
 -        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "OpenCode".into(), plugin_owned: false, tokens: default }))
-+        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "oobliterated".into(), plugin_owned: false, tokens: default }))
-             .chain(list.into_iter().filter(|(h, _)| h.id != DEFAULT).map(|(h, json)| Arc::new(Info { id: h.id, name: h.name, plugin_owned: false, tokens: asset(json) })))
+-            .chain(list.into_iter().filter(|(h, _)| h.id != DEFAULT).map(|(h, json)| Arc::new(Info { id: h.id, name: h.name, plugin_owned: false, tokens: asset(json) })))
++        std::iter::once(Arc::new(Info { id: DEFAULT.into(), name: "oobliterated".into(), plugin_owned: false, custom_owned: false, tokens: default }))
++            .chain(list.into_iter().filter(|(h, _)| h.id != DEFAULT).map(|(h, json)| Arc::new(Info { id: h.id, name: h.name, plugin_owned: false, custom_owned: false, tokens: asset(json) })))
              .collect()
      })
-@@ -316,6 +316,25 @@ pub fn unregister_plugin(plugin_id: &str) {
+ }
+@@ -239,10 +240,13 @@ pub fn register(id: &str, name: &str, tokens: [Map<String, Value>; 2]) {
+     if at.is_some_and(|i| list[i].name == name && list[i].with_tokens_opt(|t| *t == tokens) == Some(true)) {
+         return;
+     }
+-    let info = Arc::new(Info { id: id.to_owned(), name: name.to_owned(), plugin_owned: false, tokens: Tokens::Given(tokens) });
++    let info = Arc::new(Info { id: id.to_owned(), name: name.to_owned(), plugin_owned: false, custom_owned: false, tokens: Tokens::Given(tokens) });
+     match at {
+         Some(i) => list[i] = info,
+-        None => list.push(info),
++        None => {
++            let pos = list.iter().position(|t| t.custom_owned).unwrap_or(list.len());
++            list.insert(pos, info);
++        }
+     }
+     *guard = Some(Arc::from(list.into_boxed_slice()));
+     GENERATION.fetch_add(1, Ordering::Release);
+@@ -280,13 +284,56 @@ pub fn sync_plugin_themes(mut entries: Vec<PluginThemeEntry>) {
+     if unchanged {
+         return;
+     }
+-    let non_plugin = slice.iter().filter(|t| !t.plugin_owned).count();
+-    let mut next: Vec<Arc<Info>> = Vec::with_capacity(non_plugin + entries.len());
+-    next.extend(slice.iter().filter(|t| !t.plugin_owned).cloned());
++    let base = slice.iter().filter(|t| !t.plugin_owned && !t.custom_owned).count();
++    let custom = slice.iter().filter(|t| t.custom_owned).count();
++    let mut next: Vec<Arc<Info>> = Vec::with_capacity(base + entries.len() + custom);
++    next.extend(slice.iter().filter(|t| !t.plugin_owned && !t.custom_owned).cloned());
+     next.extend(
+         entries
+             .into_iter()
+-            .map(|(id, name, toks)| Arc::new(Info { id, name, plugin_owned: true, tokens: Tokens::Given(toks) })),
++            .map(|(id, name, toks)| Arc::new(Info { id, name, plugin_owned: true, custom_owned: false, tokens: Tokens::Given(toks) })),
++    );
++    next.extend(slice.iter().filter(|t| t.custom_owned).cloned());
++    *guard = Some(Arc::from(next.into_boxed_slice()));
++    GENERATION.fetch_add(1, Ordering::Release);
++    drop(guard);
++    crate::palette::prune_stale();
++}
++
++/// One custom-theme registration from Settings › Appearance (`(id, display_name, [light, dark])`).
++pub type CustomThemeEntry = (String, String, [Map<String, Value>; 2]);
++
++/// Reconciles saved custom themes against `entries`, keeping them after Desktop's and plugin
++/// themes (as the fork's picker does), adding/updating present themes and removing stale ones.
++pub fn sync_custom_themes(mut entries: Vec<CustomThemeEntry>) {
++    if entries.is_empty() {
++        let guard = LIST.read().unwrap_or_else(|e| e.into_inner());
++        if guard.as_ref().is_none_or(|list| !list.iter().any(|t| t.custom_owned)) {
++            return;
++        }
++    }
++    for (_, _, tokens) in &mut entries {
++        *tokens = overlay_tokens(std::mem::take(tokens));
++    }
++    let mut guard = LIST.write().unwrap_or_else(|e| e.into_inner());
++    let slice: &[Arc<Info>] = match guard.as_deref() {
++        Some(s) => s,
++        None => desktop(),
++    };
++    let existing = slice.iter().filter(|t| t.custom_owned);
++    let unchanged = entries.len() == existing.clone().count()
++        && entries.iter().zip(existing).all(|((id, name, toks), old)| {
++            old.id == *id && old.name == *name && old.with_tokens_opt(|t| *t == *toks) == Some(true)
++        });
++    if unchanged {
++        return;
++    }
++    let mut next: Vec<Arc<Info>> = Vec::with_capacity(slice.len() + entries.len());
++    next.extend(slice.iter().filter(|t| !t.custom_owned).cloned());
++    next.extend(
++        entries
++            .into_iter()
++            .map(|(id, name, toks)| Arc::new(Info { id, name, plugin_owned: false, custom_owned: true, tokens: Tokens::Given(toks) })),
+     );
+     *guard = Some(Arc::from(next.into_boxed_slice()));
+     GENERATION.fetch_add(1, Ordering::Release);
+@@ -316,6 +363,25 @@ pub fn unregister_plugin(plugin_id: &str) {
      crate::palette::prune_stale();
  }
  
@@ -20922,7 +21009,7 @@ index ab89e1a..7f4d564 100644
  
  /// Which registration of the themes is current: it moves each time [`register`] adds or
 diff --git a/crates/opencode-ui/src/themes/web.rs b/crates/opencode-ui/src/themes/web.rs
-index 5c7cceb..6630580 100644
+index 5c7cceb..5540879 100644
 --- a/crates/opencode-ui/src/themes/web.rs
 +++ b/crates/opencode-ui/src/themes/web.rs
 @@ -18,7 +18,7 @@ const MAX_THEMES_JSON_BYTES: u64 = 4 * 1024 * 1024;
@@ -20934,24 +21021,44 @@ index 5c7cceb..6630580 100644
  
  /// Bundled non-default theme `(id, name)` headers in `themes.json` picker order so saved theme
  /// preferences and the Appearance picker render immediately while tokens stay unloaded.
-@@ -163,7 +163,7 @@ fn default_oc2_tokens() -> Tokens {
+@@ -163,8 +163,9 @@ fn default_oc2_tokens() -> Tokens {
  pub(super) fn initial_desktop() -> Vec<Arc<Info>> {
      std::iter::once(Arc::new(Info {
          id: DEFAULT.into(),
 -        name: "OpenCode".into(),
 +        name: "oobliterated".into(),
          plugin_owned: false,
++        custom_owned: false,
          tokens: default_oc2_tokens(),
      }))
-@@ -314,7 +314,7 @@ fn parse_fetched(raw: Arc<str>) -> Option<Vec<Arc<Info>>> {
+     .chain(BUNDLED_HEADERS.iter().map(|&(id, name)| {
+@@ -172,6 +173,7 @@ pub(super) fn initial_desktop() -> Vec<Arc<Info>> {
+             id: id.into(),
+             name: name.into(),
+             plugin_owned: false,
++            custom_owned: false,
+             tokens: Tokens::Pending,
+         })
+     }))
+@@ -314,8 +316,9 @@ fn parse_fetched(raw: Arc<str>) -> Option<Vec<Arc<Info>>> {
      Some(
          std::iter::once(Arc::new(Info {
              id: DEFAULT.into(),
 -            name: "OpenCode".into(),
 +            name: "oobliterated".into(),
              plugin_owned: false,
++            custom_owned: false,
              tokens: default,
          }))
+         .chain(
+@@ -326,6 +329,7 @@ fn parse_fetched(raw: Arc<str>) -> Option<Vec<Arc<Info>>> {
+                         id: h.id,
+                         name: h.name,
+                         plugin_owned: false,
++                        custom_owned: false,
+                         tokens: asset(range),
+                     })
+                 }),
 diff --git a/features/narrow/src/tabs.rs b/features/narrow/src/tabs.rs
 index 01ba801..c780535 100644
 --- a/features/narrow/src/tabs.rs
@@ -20966,10 +21073,10 @@ index 01ba801..c780535 100644
  
  fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
 diff --git a/features/settings/src/lib.rs b/features/settings/src/lib.rs
-index 8e648d9..8ae2f5d 100644
+index 8e648d9..ffc7581 100644
 --- a/features/settings/src/lib.rs
 +++ b/features/settings/src/lib.rs
-@@ -58,6 +58,41 @@ impl SettingsScreen {
+@@ -58,6 +58,155 @@ impl SettingsScreen {
  
  pub use prefs::question_composer_available;
  
@@ -20985,7 +21092,7 @@ index 8e648d9..8ae2f5d 100644
 +}
 +
 +impl CustomTheme {
-+    fn from_value(v: &Value) -> Option<Self> {
++    pub(crate) fn from_value(v: &Value) -> Option<Self> {
 +        Some(Self {
 +            id: v["id"].as_str()?.to_owned(),
 +            name: v["name"].as_str()?.to_owned(),
@@ -20996,7 +21103,7 @@ index 8e648d9..8ae2f5d 100644
 +        })
 +    }
 +
-+    fn to_value(&self) -> Value {
++    pub(crate) fn to_value(&self) -> Value {
 +        json!({
 +            "id": self.id,
 +            "name": self.name,
@@ -21008,21 +21115,137 @@ index 8e648d9..8ae2f5d 100644
 +    }
 +}
 +
++/// Settings › Appearance › Custom Background (`olliecode.wallpaper` in `opencode.global.dat`).
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum WallpaperKind {
++    #[default]
++    None,
++    Image,
++    Video,
++}
++
++impl WallpaperKind {
++    pub fn name(self) -> &'static str {
++        match self { Self::None => "none", Self::Image => "image", Self::Video => "video" }
++    }
++    fn parse(s: &str) -> Self {
++        match s { "image" => Self::Image, "video" => Self::Video, _ => Self::None }
++    }
++    pub fn infer(path: &str) -> Self {
++        let ext = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
++        match ext.as_str() {
++            "mp4" | "m4v" | "mov" | "mkv" | "webm" => Self::Video,
++            "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" => Self::Image,
++            _ => Self::None,
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum WallpaperVisibility {
++    Clear,
++    #[default]
++    Balanced,
++    Frosted,
++    Subtle,
++}
++
++impl WallpaperVisibility {
++    pub fn name(self) -> &'static str {
++        match self { Self::Clear => "clear", Self::Balanced => "balanced", Self::Frosted => "frosted", Self::Subtle => "subtle" }
++    }
++    fn parse(s: &str) -> Self {
++        match s { "clear" => Self::Clear, "frosted" => Self::Frosted, "subtle" => Self::Subtle, _ => Self::Balanced }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum WallpaperBlur {
++    #[default]
++    Off,
++    Soft,
++    Glass,
++}
++
++impl WallpaperBlur {
++    pub fn name(self) -> &'static str {
++        match self { Self::Off => "off", Self::Soft => "soft", Self::Glass => "glass" }
++    }
++    fn parse(s: &str) -> Self {
++        match s { "soft" => Self::Soft, "glass" => Self::Glass, _ => Self::Off }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum WallpaperContrast {
++    #[default]
++    AutoInvert,
++    Light,
++    Dark,
++}
++
++impl WallpaperContrast {
++    pub fn name(self) -> &'static str {
++        match self { Self::AutoInvert => "auto-invert", Self::Light => "light", Self::Dark => "dark" }
++    }
++    fn parse(s: &str) -> Self {
++        match s { "light" => Self::Light, "dark" => Self::Dark, _ => Self::AutoInvert }
++    }
++}
++
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++pub struct Wallpaper {
++    pub path: String,
++    pub kind: WallpaperKind,
++    pub visibility: WallpaperVisibility,
++    pub blur: WallpaperBlur,
++    pub contrast: WallpaperContrast,
++}
++
++impl Wallpaper {
++    pub fn selected(&self) -> bool { !self.path.is_empty() && self.kind != WallpaperKind::None }
++    pub(crate) fn to_value(&self) -> Value {
++        json!({
++            "path": self.path,
++            "kind": self.kind.name(),
++            "visibility": self.visibility.name(),
++            "blur": self.blur.name(),
++            "contrast": self.contrast.name(),
++        })
++    }
++    pub(crate) fn from_value(v: &Value) -> Self {
++        let path = v["path"].as_str().unwrap_or_default().to_owned();
++        let kind = match v["kind"].as_str() {
++            Some(k) if k == "image" || k == "video" || k == "none" => WallpaperKind::parse(k),
++            _ => WallpaperKind::infer(&path),
++        };
++        Self {
++            path,
++            kind,
++            visibility: WallpaperVisibility::parse(v["visibility"].as_str().unwrap_or_default()),
++            blur: WallpaperBlur::parse(v["blur"].as_str().unwrap_or_default()),
++            contrast: WallpaperContrast::parse(v["contrast"].as_str().unwrap_or_default()),
++        }
++    }
++}
++
  #[derive(Clone, Debug, PartialEq)]
  pub struct Settings {
      /// The composer's agent picker (`general.showCustomAgents`); the agent still applies when it's hidden.
-@@ -113,6 +148,10 @@ pub struct Settings {
+@@ -113,6 +262,12 @@ pub struct Settings {
      pub sidebar_sections: Option<bool>,
      /// Appearance › Smooth timeline motion (`smoothTimelineV2`, default true). Read [`Settings::smooth_timeline`].
      pub smooth_timeline: Option<bool>,
 +    /// Appearance › Snow (`snow`, default true): let snow fall on the New Session screen. Read [`Settings::snow`].
 +    pub snow: Option<bool>,
-+    /// Appearance › Custom Themes (`customThemes`): saved user themes registered into the picker.
++    /// Appearance › Custom Themes (`olliecode.custom_themes`): saved user themes registered into the picker.
 +    pub custom_themes: Vec<CustomTheme>,
++    /// Appearance › Custom Background (`olliecode.wallpaper`): the saved background and its overlay settings.
++    pub wallpaper: Wallpaper,
      /// High-readability timeline (`readability`, default false): calibrated contrast, prose measure, and tuned typography.
      pub readability: Option<bool>,
      /// Experimental › Styled menus (`styledMenus`, macOS, default true): draw in-window `menu-v2`
-@@ -217,7 +256,7 @@ impl Default for Settings {
+@@ -217,7 +372,7 @@ impl Default for Settings {
              notify: NotifyKinds::default(),
              auto_accept: false,
              project_auto_accept: BTreeMap::new(),
@@ -21031,34 +21254,35 @@ index 8e648d9..8ae2f5d 100644
              reduce_motion: ReduceMotion::default(),
              text_renderer: TextRenderer::default(),
              renderer: Renderer::default(),
-@@ -237,6 +276,8 @@ impl Default for Settings {
+@@ -237,6 +392,9 @@ impl Default for Settings {
              tab_groups: None,
              sidebar_sections: None,
              smooth_timeline: None,
 +            snow: None,
 +            custom_themes: Vec::new(),
++            wallpaper: Wallpaper::default(),
              readability: None,
              styled_menus: None,
              snooze_tabs: None,
-@@ -292,6 +333,8 @@ impl Settings {
+@@ -292,6 +450,7 @@ impl Settings {
              if let Some(on) = self.question_composer { m.insert("questionComposer".into(), json!(on)); }
              if let Some(on) = self.sidebar_sections { m.insert("sidebarSections".into(), json!(on)); }
              if let Some(on) = self.smooth_timeline { m.insert("smoothTimelineV2".into(), json!(on)); }
 +            if let Some(on) = self.snow { m.insert("snow".into(), json!(on)); }
-+            if !self.custom_themes.is_empty() { m.insert("customThemes".into(), Value::Array(self.custom_themes.iter().map(CustomTheme::to_value).collect())); }
              if let Some(on) = self.readability { m.insert("readability".into(), json!(on)); }
              if let Some(on) = self.styled_menus { m.insert("styledMenus".into(), json!(on)); }
              if let Some(on) = self.snooze_tabs { m.insert("snoozeTabs".into(), json!(on)); }
-@@ -407,6 +450,8 @@ impl Settings {
+@@ -407,6 +566,9 @@ impl Settings {
              tab_groups: v["tabGroups"].as_bool(),
              sidebar_sections: v["sidebarSections"].as_bool(),
              smooth_timeline: v["smoothTimelineV2"].as_bool(),
 +            snow: v["snow"].as_bool(),
-+            custom_themes: v["customThemes"].as_array().map(|a| a.iter().filter_map(CustomTheme::from_value).collect()).unwrap_or_default(),
++            custom_themes: Vec::new(),
++            wallpaper: Wallpaper::default(),
              readability: v["readability"].as_bool(),
              styled_menus: v["styledMenus"].as_bool(),
              snooze_tabs: v["snoozeTabs"].as_bool(),
-@@ -616,7 +661,87 @@ fn theme_id(id: &str) -> String {
+@@ -616,7 +778,104 @@ fn theme_id(id: &str) -> String {
  
  /// The preferences, from memory (the boot packet before the first frame): Desktop's
  /// `settings.v3` and `language`, and Rune's own `rune.settings` ([`stored`]).
@@ -21069,106 +21293,126 @@ index 8e648d9..8ae2f5d 100644
 +    settings
 +}
 +
-+/// Registers every saved custom theme into the picker (`custom-*`), removing stale ones.
++/// Registers every saved custom theme into the picker (`custom-*`), keeping them after Desktop's
++/// and plugin themes, removing stale ones.
 +pub fn sync_custom_themes(themes: &[CustomTheme]) {
-+    let stale: Vec<String> = opencode_ui::themes::all()
++    let entries = themes
 +        .iter()
-+        .filter(|t| t.id.starts_with("custom-") && !themes.iter().any(|c| c.id == t.id))
-+        .map(|t| t.id.clone())
++        .map(|t| (t.id.clone(), t.name.clone(), custom_theme_tokens(t)))
 +        .collect();
-+    for id in stale {
-+        opencode_ui::themes::unregister(&id);
-+    }
-+    for t in themes {
-+        if t.id.starts_with("custom-") && !t.name.is_empty() {
-+            opencode_ui::themes::register(&t.id, &t.name, custom_theme_tokens(t));
-+        }
++    opencode_ui::themes::sync_custom_themes(entries);
++}
++
++fn color_or_default(s: &str) -> Color {
++    let c = rune::color::hex(s.trim())
++        .or_else(|| rune::color::hex("#14171c"))
++        .unwrap_or(Color { r: 0.006_995_410_2, g: 0.008_568_124_8, b: 0.011_612_245, a: 1.0 });
++    Color { a: 1.0, ..c }
++}
++
++fn linear_mix(a: Color, b: Color, t: f32) -> Color {
++    Color {
++        r: a.r + (b.r - a.r) * t,
++        g: a.g + (b.g - a.g) * t,
++        b: a.b + (b.b - a.b) * t,
++        a: a.a + (b.a - a.a) * t,
 +    }
 +}
 +
-+fn mix_hex(a: &str, b: &str, t: f32) -> String {
-+    let (Some(ca), Some(cb)) = (rune::color::hex(a), rune::color::hex(b)) else { return a.to_owned() };
-+    let (oa, ob) = (ca.to_oklab(), cb.to_oklab());
-+    rune::Color::from_oklab([
-+        oa[0] + (ob[0] - oa[0]) * t,
-+        oa[1] + (ob[1] - oa[1]) * t,
-+        oa[2] + (ob[2] - oa[2]) * t,
-+        oa[3] + (ob[3] - oa[3]) * t,
-+    ]).hex()
++fn token_hex(c: Color) -> String {
++    let enc = |x: f32| (rune::color::srgb_encode(x) * 255.0).round().clamp(0.0, 255.0) as u8;
++    let (r, g, b, a) = (enc(c.r), enc(c.g), enc(c.b), (c.a * 255.0).round().clamp(0.0, 255.0) as u8);
++    if a == 255 {
++        format!("#{r:02x}{g:02x}{b:02x}")
++    } else {
++        format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
++    }
 +}
 +
-+/// The desktop theme tokens a custom theme paints, laid over the default theme's rest.
++/// The 21 tokens the fork's Appearance extras builder derives from the four colour fields
++/// (`sub_141A3ECE0`): linear-RGB mixes, lift-coloured border alphas, and no other aliases.
 +pub fn custom_theme_tokens(t: &CustomTheme) -> [Map<String, Value>; 2] {
-+    let (bg, surface, accent, text) = (
-+        t.bg.trim().to_lowercase(),
-+        t.surface.trim().to_lowercase(),
-+        t.accent.trim().to_lowercase(),
-+        t.text.trim().to_lowercase(),
-+    );
-+    let mut m = Map::new();
-+    let mut put = |k: &str, v: String| {
-+        if rune::color::hex(&v).is_some() {
-+            m.insert(k.to_owned(), Value::String(v));
-+        }
++    let bg = color_or_default(&t.bg);
++    let surface = color_or_default(&t.surface);
++    let accent = color_or_default(&t.accent);
++    let text = color_or_default(&t.text);
++    let lum = 0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b;
++    let dark = lum <= 0.179;
++    let lift = if dark {
++        Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
++    } else {
++        Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
 +    };
-+    put("background-bg-base", bg.clone());
-+    put("background-bg-deep", mix_hex(&bg, "#000000", 0.25));
-+    put("background-bg-layer-01", surface.clone());
-+    put("background-bg-layer-02", mix_hex(&surface, "#ffffff", 0.06));
-+    put("background-bg-layer-03", mix_hex(&surface, "#ffffff", 0.12));
-+    put("background-bg-accent", accent.clone());
-+    put("text-text-base", text.clone());
-+    put("text-text-strong", text.clone());
-+    put("text-text-stronger", text.clone());
-+    put("text-strong", text.clone());
-+    put("text-stronger", text.clone());
-+    let muted = mix_hex(&text, &bg, 0.35);
-+    let faint = mix_hex(&text, &bg, 0.58);
-+    put("text-base", muted.clone());
-+    put("text-weak", faint.clone());
-+    put("text-text-muted", muted.clone());
-+    put("text-text-faint", faint.clone());
-+    put("text-text-accent", accent.clone());
-+    let accent_hover = mix_hex(&accent, &text, 0.25);
-+    put("text-text-accent-hover", accent_hover.clone());
-+    let luma = rune::color::hex(&bg).map_or(0.0, |c| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
-+    put("text-text-contrast", if luma > 0.4 { "#000000".into() } else { "#ffffff".into() });
-+    put("icon-icon-base", text.clone());
++    let deep_k = if dark { 0.28 } else { 0.05 };
++    let bg_deep = Color { r: bg.r * (1.0 - deep_k), g: bg.g * (1.0 - deep_k), b: bg.b * (1.0 - deep_k), a: 1.0 };
++    let layer_02 = linear_mix(surface, lift, 0.06);
++    let layer_03 = linear_mix(surface, lift, 0.12);
++    let muted = linear_mix(text, bg, 0.30);
++    let faint = linear_mix(text, bg, 0.52);
++    let accent_hover = linear_mix(accent, lift, if dark { 0.14 } else { 0.12 });
++    let border_base = Color { a: 0.16, ..lift };
++    let border_muted = Color { a: 0.09, ..lift };
++    let border_strong = Color { a: 0.26, ..lift };
++    let border_focus = Color { a: 0.85, ..accent };
++    let mut m = Map::new();
++    let mut put = |k: &str, c: Color| { m.insert(k.to_owned(), Value::String(token_hex(c))); };
++    put("background-bg-deep", bg_deep);
++    put("background-bg-base", bg);
++    put("background-bg-layer-01", surface);
++    put("background-bg-layer-02", layer_02);
++    put("background-bg-layer-03", layer_03);
++    put("background-bg-accent", accent);
++    put("text-text-base", text);
++    put("text-text-muted", muted);
++    put("text-text-faint", faint);
++    put("text-text-accent", accent);
++    put("text-text-accent-hover", accent_hover);
++    put("text-text-contrast", text);
++    put("icon-icon-base", text);
 +    put("icon-icon-muted", muted);
 +    put("icon-icon-faint", faint);
-+    put("icon-icon-accent", accent.clone());
++    put("icon-icon-accent", accent);
 +    put("icon-icon-accent-hover", accent_hover);
-+    put("border-border-base", mix_hex(&surface, &text, 0.12));
-+    put("border-border-muted", mix_hex(&surface, &text, 0.06));
-+    put("border-border-strong", mix_hex(&surface, &text, 0.24));
-+    put("border-border-focus", accent);
++    put("border-border-base", border_base);
++    put("border-border-muted", border_muted);
++    put("border-border-strong", border_strong);
++    put("border-border-focus", border_focus);
 +    [m.clone(), m]
 +}
++
++/// Persists the saved custom themes to `opencode.global.dat` › `olliecode.custom_themes`.
++pub fn save_custom_themes(themes: &[CustomTheme]) { stored::save_custom_themes(themes); }
++
++/// Persists the custom background to `opencode.global.dat` › `olliecode.wallpaper`.
++pub fn save_wallpaper(wallpaper: &Wallpaper) { stored::save_wallpaper(wallpaper); }
  
  /// Written behind; an unchanged set writes nothing.
  pub fn save(settings: &Settings) { stored::save(settings); }
 diff --git a/features/settings/src/pages/appearance.rs b/features/settings/src/pages/appearance.rs
-index 6828d19..d0be719 100644
+index 6828d19..692adc3 100644
 --- a/features/settings/src/pages/appearance.rs
 +++ b/features/settings/src/pages/appearance.rs
-@@ -8,13 +8,14 @@ use opencode_ui::popup::PopupHost;
+@@ -8,13 +8,17 @@ use opencode_ui::popup::PopupHost;
  use opencode_ui::terminal_font::{
      ResolveMode, TERMINAL_FALLBACK, is_live_resolvable, resolve_custom,
  };
 -use rune::{El, Family, Link, LinkPaint, Span, TextEdit, TextStyle, Tx, col, el, text};
-+use rune::{El, Family, Link, LinkPaint, Span, TextEdit, TextStyle, Tx, col, el, row, text};
++use rune::{Color, El, Family, Link, LinkPaint, Span, TextEdit, TextStyle, Tx, col, el, icon, row, text};
 +use rune_kit::TextInput;
++use rune_theme_opencode::icons as ic;
  
  use super::{BODY, header, page, select, select_some, text_field, text_field_with_commit};
  use crate::host::SettingsHost;
  use crate::preferences::{self, ChoiceCurrent, ChoiceWrite, PreferenceKey, PreferencePage, PreferenceRow, RowDescription, map_options};
  use crate::types::{CODE_FONTS, Font, ReduceMotion, Renderer, RendererOverride, Scheme, TERMINAL_FONTS, TextRenderer, UI_FONTS, ZOOM_LEVELS};
 -use crate::{Settings, list, setting, setting_with};
-+use crate::{CustomTheme, Settings, list, setting, setting_with};
++use crate::{
++    CustomTheme, Settings, WallpaperBlur, WallpaperContrast, WallpaperKind, WallpaperVisibility, list, setting, setting_with,
++};
  
  /// Desktop's defaults, shown as each field's placeholder (`sansDefault`, `monoDefault`,
  /// `terminalDefault`, `packages/app/src/settings/model.tsx:41-45`, `opencode#64797`).
-@@ -234,7 +235,17 @@ const SMOOTH_TIMELINE: PreferenceRow = PreferenceRow::switch(
+@@ -234,7 +238,17 @@ const SMOOTH_TIMELINE: PreferenceRow = PreferenceRow::switch(
  .read_host(|host| host.settings().effective_smooth_timeline(host.is_settled_software()))
  .keywords("motion animation pending working queue steer tray delivery");
  
@@ -21187,7 +21431,7 @@ index 6828d19..d0be719 100644
  
  fn pick_text_renderer(s: &mut dyn SettingsHost, id: &str, _tx: &mut Tx) {
      s.set_text_renderer(TextRenderer::parse(Some(id)));
-@@ -249,6 +260,257 @@ fn restart_to_apply(s: &mut dyn SettingsHost, tx: &mut Tx) {
+@@ -249,6 +263,657 @@ fn restart_to_apply(s: &mut dyn SettingsHost, tx: &mut Tx) {
      s.relaunch(tx);
  }
  
@@ -21198,18 +21442,18 @@ index 6828d19..d0be719 100644
 +    pub surface: TextEdit,
 +    pub accent: TextEdit,
 +    pub text: TextEdit,
-+    pub error: Option<String>,
++    pub status: Option<String>,
 +}
 +
 +impl Default for CustomThemes {
 +    fn default() -> Self {
 +        Self {
-+            name: TextEdit::default(),
++            name: TextEdit::new("My Custom Theme"),
 +            bg: TextEdit::new("#0c0d12"),
 +            surface: TextEdit::new("#14161f"),
 +            accent: TextEdit::new("#34d399"),
 +            text: TextEdit::new("#f0f1f4"),
-+            error: None,
++            status: None,
 +        }
 +    }
 +}
@@ -21241,18 +21485,42 @@ index 6828d19..d0be719 100644
 +    ThemePreset { name: "Pure Obsidian", bg: "#050506", surface: "#0e0f12", accent: "#f0f1f4", text: "#f5f6f8" },
 +];
 +
++const CARD_TITLE: TextStyle = TextStyle::new(13.5, 600.0).lh(18.0);
++const CARD_DESC: TextStyle = TextStyle::new(12.0, 440.0).lh(17.0);
++const PRESET_LABEL: TextStyle = TextStyle::new(11.5, 500.0).lh(15.0);
++const ROW_LABEL: TextStyle = TextStyle::new(12.0, 520.0).lh(16.0);
++const SWATCH_LABEL: TextStyle = TextStyle::new(12.0, 500.0).lh(16.0);
++const NAME_INPUT_TEXT: TextStyle = TextStyle::new(12.5, 480.0).lh(16.0);
++const HEX_INPUT_TEXT: TextStyle = TextStyle::new(12.0, 460.0).lh(16.0);
++const BUTTON_STRONG: TextStyle = TextStyle::new(12.0, 580.0).lh(16.0);
++const BUTTON_MUTED: TextStyle = TextStyle::new(12.0, 460.0).lh(16.0);
++const SAVED_HEADING: TextStyle = TextStyle::new(11.5, 560.0).lh(16.0);
++const SAVED_NAME_ACTIVE: TextStyle = TextStyle::new(12.5, 600.0).lh(16.0);
++const SAVED_NAME: TextStyle = TextStyle::new(12.5, 480.0).lh(16.0);
++const STATUS_TEXT: TextStyle = TextStyle::new(11.5, 500.0).lh(16.0);
++const FILE_TEXT: TextStyle = TextStyle::new(12.5, 500.0).lh(16.0);
++const BADGE_TEXT: TextStyle = TextStyle::new(10.0, 620.0).lh(14.0);
++
 +fn ct_name(st: &mut super::State) -> &mut TextEdit { &mut st.custom_theme_editor.name }
 +fn ct_bg(st: &mut super::State) -> &mut TextEdit { &mut st.custom_theme_editor.bg }
 +fn ct_surface(st: &mut super::State) -> &mut TextEdit { &mut st.custom_theme_editor.surface }
 +fn ct_accent(st: &mut super::State) -> &mut TextEdit { &mut st.custom_theme_editor.accent }
 +fn ct_text(st: &mut super::State) -> &mut TextEdit { &mut st.custom_theme_editor.text }
 +
-+fn ct_input<H: SettingsHost + 'static>(p: &Pal, key: &str, edit: &TextEdit, placeholder: &str, field: fn(&mut super::State) -> &mut TextEdit) -> El {
++fn ct_input<H: SettingsHost + 'static>(
++    p: &Pal,
++    key: &str,
++    label: &str,
++    edit: &TextEdit,
++    style: TextStyle,
++    height: f32,
++    field: fn(&mut super::State) -> &mut TextEdit,
++) -> El {
 +    TextInput::new(edit)
-+        .placeholder(placeholder.to_owned())
++        .label(label.to_owned())
 +        .width(None)
-+        .text_style(BODY)
-+        .height(28.0)
++        .text_style(style)
++        .height(height)
 +        .on_edit(move |s: &mut H| field(s.settings_pages_mut()))
 +        .build(&opencode_ui::palette::kit(p))
 +        .key(key.to_owned())
@@ -21260,13 +21528,42 @@ index 6828d19..d0be719 100644
 +        .min_w(0.0)
 +}
 +
-+fn ct_apply_preset<H: SettingsHost + 'static>(s: &mut H, preset: &'static ThemePreset, _tx: &mut Tx) {
++fn press_row<H: SettingsHost + 'static>(
++    key: String,
++    accessible_label: String,
++    fill: Color,
++    border: Color,
++    height: f32,
++    radius: f32,
++    padding_x: f32,
++    gap: f32,
++    children: Vec<El>,
++    on_press: impl Fn(&mut H, &mut Tx) + 'static,
++) -> El {
++    row()
++        .key(key)
++        .role("button")
++        .label(accessible_label)
++        .h(height)
++        .radius(radius)
++        .px(padding_x)
++        .gap(gap)
++        .center_y()
++        .fill(fill)
++        .border(1.0, border)
++        .focusable(true)
++        .on_press(on_press)
++        .children(children)
++}
++
++fn ct_apply_preset<H: SettingsHost + 'static>(s: &mut H, preset: &'static ThemePreset, tx: &mut Tx) {
++    tx.instant();
 +    let st = &mut s.settings_pages_mut().custom_theme_editor;
++    st.name = TextEdit::new(preset.name);
 +    st.bg = TextEdit::new(preset.bg);
 +    st.surface = TextEdit::new(preset.surface);
 +    st.accent = TextEdit::new(preset.accent);
 +    st.text = TextEdit::new(preset.text);
-+    st.error = None;
 +}
 +
 +fn ct_slug(name: &str) -> String {
@@ -21274,39 +21571,59 @@ index 6828d19..d0be719 100644
 +    for ch in name.chars() {
 +        if ch.is_ascii_alphanumeric() {
 +            out.push(ch.to_ascii_lowercase());
-+        } else if !out.is_empty() && !out.ends_with('-') {
++        } else {
 +            out.push('-');
 +        }
 +    }
-+    while out.ends_with('-') {
-+        out.pop();
++    let trimmed = out.trim_matches('-');
++    if trimmed.is_empty() {
++        fnv1a64(name)
++    } else {
++        trimmed.to_owned()
 +    }
-+    if out.is_empty() { "theme".into() } else { out }
 +}
 +
-+fn ct_valid_hex(c: &str) -> bool {
-+    c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
++fn fnv1a64(s: &str) -> String {
++    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
++    for b in s.as_bytes() {
++        h ^= u64::from(*b);
++        h = h.wrapping_mul(0x0000_0100_0000_01b3);
++    }
++    format!("{h:016x}")
++}
++
++fn ct_normalize_color(raw: &str) -> Option<String> {
++    let s = raw.trim();
++    let s = if s.starts_with('#') { s.to_owned() } else { format!("#{s}") };
++    rune::color::hex(&s).map(|_| s)
 +}
 +
 +fn ct_save<H: SettingsHost + 'static>(s: &mut H, tx: &mut Tx) {
-+    let (name, bg, surface, accent, text) = {
++    let (name, raw_bg, raw_surface, raw_accent, raw_text) = {
 +        let ed = &s.settings_pages().custom_theme_editor;
 +        (
 +            ed.name.text.trim().to_owned(),
-+            ed.bg.text.trim().to_lowercase(),
-+            ed.surface.text.trim().to_lowercase(),
-+            ed.accent.text.trim().to_lowercase(),
-+            ed.text.text.trim().to_lowercase(),
++            ed.bg.text.trim().to_owned(),
++            ed.surface.text.trim().to_owned(),
++            ed.accent.text.trim().to_owned(),
++            ed.text.text.trim().to_owned(),
 +        )
 +    };
 +    if name.is_empty() {
-+        s.settings_pages_mut().custom_theme_editor.error = Some("Enter a theme name first.".into());
++        tx.instant();
++        s.settings_pages_mut().custom_theme_editor.status = Some("Enter a theme name first.".to_owned());
 +        return;
 +    }
-+    if !(ct_valid_hex(&bg) && ct_valid_hex(&surface) && ct_valid_hex(&accent) && ct_valid_hex(&text)) {
-+        s.settings_pages_mut().custom_theme_editor.error = Some("Use valid hex colors like #0d0e12 and #34d399.".into());
++    let (Some(bg), Some(surface), Some(accent), Some(text)) = (
++        ct_normalize_color(&raw_bg),
++        ct_normalize_color(&raw_surface),
++        ct_normalize_color(&raw_accent),
++        ct_normalize_color(&raw_text),
++    ) else {
++        tx.instant();
++        s.settings_pages_mut().custom_theme_editor.status = Some("Use valid hex colors like #0d0e12 and #34d399.".to_owned());
 +        return;
-+    }
++    };
 +    let id = format!("custom-{}", ct_slug(&name));
 +    let theme = CustomTheme { id: id.clone(), name: name.clone(), bg, surface, accent, text };
 +    crate::change_settings(s, |st| {
@@ -21316,10 +21633,11 @@ index 6828d19..d0be719 100644
 +            st.custom_themes.push(theme.clone());
 +        }
 +    });
++    crate::save_custom_themes(&s.settings().custom_themes);
 +    crate::sync_custom_themes(&s.settings().custom_themes);
-+    s.settings_pages_mut().custom_theme_editor.error = None;
++    tx.instant();
++    s.settings_pages_mut().custom_theme_editor.status = Some(format!("Saved & applied custom theme \"{name}\"."));
 +    s.set_theme(&id, tx);
-+    s.toast_succeed(format!("Saved & applied custom theme \"{name}\""), String::new());
 +}
 +
 +fn ct_apply<H: SettingsHost + 'static>(s: &mut H, id: &str, tx: &mut Tx) {
@@ -21329,64 +21647,190 @@ index 6828d19..d0be719 100644
 +
 +fn ct_delete<H: SettingsHost + 'static>(s: &mut H, id: &str, tx: &mut Tx) {
 +    crate::change_settings(s, |st| st.custom_themes.retain(|t| t.id != id));
-+    if s.settings().theme == id {
-+        s.set_theme("olliecode:carbon-emerald", tx);
-+    }
++    crate::save_custom_themes(&s.settings().custom_themes);
 +    crate::sync_custom_themes(&s.settings().custom_themes);
++    tx.instant();
++    if s.settings().theme == id {
++        s.set_theme(opencode_ui::themes::DEFAULT, tx);
++    }
 +}
 +
-+fn ct_color_row<H: SettingsHost + 'static>(p: &Pal, label: &str, key: &str, input_key: &str, edit: &TextEdit, field: fn(&mut super::State) -> &mut TextEdit) -> El {
++fn wp_pick_file() -> Option<String> {
++    #[cfg(not(target_arch = "wasm32"))]
++    {
++        let out = std::process::Command::new("zenity")
++            .arg("--file-selection")
++            .arg("--title=Choose background image or MP4 video")
++            .arg("--file-filter=Images & Videos | *.png *.jpg *.jpeg *.gif *.bmp *.webp *.mp4 *.m4v *.mov *.mkv *.webm")
++            .arg("--file-filter=Images | *.png *.jpg *.jpeg *.gif *.bmp *.webp")
++            .arg("--file-filter=Videos (MP4 / MOV / WebM) | *.mp4 *.m4v *.mov *.mkv *.webm")
++            .output()
++            .ok()?;
++        if !out.status.success() {
++            return None;
++        }
++        let path = String::from_utf8_lossy(&out.stdout).trim().to_owned();
++        (!path.is_empty()).then_some(path)
++    }
++    #[cfg(target_arch = "wasm32")]
++    {
++        None
++    }
++}
++
++fn wp_upload<H: SettingsHost + 'static>(s: &mut H, tx: &mut Tx) {
++    let Some(path) = wp_pick_file() else { return };
++    let kind = WallpaperKind::infer(&path);
++    crate::change_settings(s, |st| {
++        st.wallpaper.path = path.clone();
++        st.wallpaper.kind = kind;
++    });
++    crate::save_wallpaper(&s.settings().wallpaper);
++    tx.instant();
++}
++
++fn wp_clear<H: SettingsHost + 'static>(s: &mut H, tx: &mut Tx) {
++    crate::change_settings(s, |st| {
++        st.wallpaper.path.clear();
++        st.wallpaper.kind = WallpaperKind::None;
++    });
++    crate::save_wallpaper(&s.settings().wallpaper);
++    tx.instant();
++}
++
++fn wp_set_contrast<H: SettingsHost + 'static>(s: &mut H, value: WallpaperContrast, tx: &mut Tx) {
++    crate::change_settings(s, |st| st.wallpaper.contrast = value);
++    crate::save_wallpaper(&s.settings().wallpaper);
++    tx.instant();
++}
++
++fn wp_set_visibility<H: SettingsHost + 'static>(s: &mut H, value: WallpaperVisibility, tx: &mut Tx) {
++    crate::change_settings(s, |st| st.wallpaper.visibility = value);
++    crate::save_wallpaper(&s.settings().wallpaper);
++    tx.instant();
++}
++
++fn wp_set_blur<H: SettingsHost + 'static>(s: &mut H, value: WallpaperBlur, tx: &mut Tx) {
++    crate::change_settings(s, |st| st.wallpaper.blur = value);
++    crate::save_wallpaper(&s.settings().wallpaper);
++    tx.instant();
++}
++
++fn wallpaper_file_name(path: &str) -> String {
++    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
++    if name.is_empty() { path.to_owned() } else { name.to_owned() }
++}
++
++fn wp_option<H: SettingsHost + 'static>(
++    p: &Pal,
++    key: &str,
++    label: &str,
++    selected: bool,
++    on_press: impl Fn(&mut H, &mut Tx) + 'static,
++) -> El {
++    press_row::<H>(
++        key.to_owned(),
++        label.to_owned(),
++        if selected { p.layer2 } else { p.layer1 },
++        if selected { p.border } else { p.border_muted },
++        26.0,
++        6.0,
++        10.0,
++        0.0,
++        vec![text(label.to_owned()).font(if selected { BUTTON_STRONG } else { BUTTON_MUTED }).color(if selected { p.text } else { p.muted })],
++        on_press,
++    )
++}
++
++fn wp_option_row(p: &Pal, label: &str, row_key: &str, options: Vec<El>) -> El {
++    row()
++        .w_full()
++        .h(26.0)
++        .justify_between()
++        .center_y()
++        .child(text(label.to_owned()).font(ROW_LABEL).color(p.muted))
++        .child(row().key(row_key).gap(6.0).center_y().children(options))
++}
++
++fn ct_color_row<H: SettingsHost + 'static>(
++    p: &Pal,
++    label: &str,
++    key: &str,
++    input_key: &str,
++    edit: &TextEdit,
++    field: fn(&mut super::State) -> &mut TextEdit,
++) -> El {
 +    let color = rune::color::hex(edit.text.trim()).unwrap_or(p.border);
-+    let swatch = el().w(18.0).h(18.0).radius(4.0).fill(color).box_shadow(Pal::ring_in(p.border));
++    let swatch = el().w(18.0).h(18.0).radius(4.0).fill(color).border(1.0, p.border);
 +    row()
 +        .key(key.to_owned())
 +        .grow(1.0)
 +        .min_w(0.0)
-+        .gap(8.0)
++        .h(28.0)
++        .gap(6.0)
 +        .center_y()
-+        .child(text(label.to_owned()).font(BODY).color(p.text).w(58.0))
++        .child(text(label.to_owned()).font(SWATCH_LABEL).color(p.muted).w(58.0))
 +        .child(swatch)
-+        .child(ct_input::<H>(p, input_key, edit, "", field))
++        .child(ct_input::<H>(p, input_key, label, edit, HEX_INPUT_TEXT, 28.0, field))
 +}
 +
 +fn custom_themes_card<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
 +    let ed = &s.settings_pages().custom_theme_editor;
 +    let saved = &s.settings().custom_themes;
 +    let active = s.settings().theme.as_str();
-+    let heading = TextStyle::new(15.0, 600.0).lh(18.0);
-+    let mut presets = row().key("ct-presets").gap(6.0);
++    let mut presets = row().key("ct-presets").h(26.0).gap(6.0);
 +    for preset in THEME_PRESETS {
-+        let color = rune::color::hex(preset.accent).unwrap_or(p.text);
-+        let swatch = el().w(10.0).h(10.0).radius(5.0).fill(color);
-+        let button = opencode_ui::widgets::button(preset.name, rune_kit::ButtonVariant::Neutral)
-+            .leading(swatch)
-+            .on_press(move |s: &mut H, tx: &mut Tx| ct_apply_preset(s, preset, tx))
-+            .build(&opencode_ui::palette::kit(p))
-+            .key(format!("ct-preset-{}", preset.name));
++        let swatch = el()
++            .w(10.0)
++            .h(10.0)
++            .radius(3.0)
++            .fill(rune::color::hex(preset.bg).unwrap_or(p.bg_base))
++            .border(1.0, rune::color::hex(preset.accent).unwrap_or(p.accent));
++        let button = press_row::<H>(
++            format!("ct-preset-{}", preset.name),
++            preset.name.to_owned(),
++            p.layer1,
++            p.border_muted,
++            26.0,
++            6.0,
++            9.0,
++            6.0,
++            vec![swatch, text(preset.name.to_owned()).font(PRESET_LABEL).color(p.muted)],
++            move |s: &mut H, tx: &mut Tx| ct_apply_preset(s, preset, tx),
++        );
 +        presets = presets.child(button);
 +    }
 +    let name_row = row()
 +        .key("ct-name-row")
 +        .w_full()
++        .h(30.0)
 +        .gap(8.0)
 +        .center_y()
-+        .child(text("Name").font(BODY).color(p.text).w(58.0))
-+        .child(ct_input::<H>(p, "ct-name-input", &ed.name, "My Custom Theme", ct_name))
-+        .child(
-+            opencode_ui::widgets::button("Save & Apply", rune_kit::ButtonVariant::Submit)
-+                .on_press(|s: &mut H, tx: &mut Tx| ct_save(s, tx))
-+                .build(&opencode_ui::palette::kit(p))
-+                .key("ct-save-btn"),
-+        );
++        .child(text("Name").font(ROW_LABEL).color(p.muted).w(58.0))
++        .child(ct_input::<H>(p, "ct-name-input", "Theme name", &ed.name, NAME_INPUT_TEXT, 30.0, ct_name))
++        .child(press_row::<H>(
++            "ct-save-btn".to_owned(),
++            "Save & Apply Theme".to_owned(),
++            p.layer2,
++            p.border,
++            30.0,
++            6.0,
++            12.0,
++            0.0,
++            vec![text("Save & Apply").font(BUTTON_STRONG).color(p.text)],
++            |s: &mut H, tx: &mut Tx| ct_save(s, tx),
++        ));
 +    let colors1 = row()
 +        .key("ct-colors-1")
 +        .w_full()
++        .h(28.0)
 +        .gap(10.0)
 +        .child(ct_color_row::<H>(p, "Canvas", "ct-row-bg", "ct-input-bg", &ed.bg, ct_bg))
 +        .child(ct_color_row::<H>(p, "Surface", "ct-row-surface", "ct-input-surface", &ed.surface, ct_surface));
 +    let colors2 = row()
 +        .key("ct-colors-2")
 +        .w_full()
++        .h(28.0)
 +        .gap(10.0)
 +        .child(ct_color_row::<H>(p, "Accent", "ct-row-accent", "ct-input-accent", &ed.accent, ct_accent))
 +        .child(ct_color_row::<H>(p, "Text", "ct-row-text", "ct-input-text", &ed.text, ct_text));
@@ -21395,57 +21839,257 @@ index 6828d19..d0be719 100644
 +        .w_full()
 +        .px(16.0)
 +        .py(16.0)
-+        .gap(10.0)
-+        .radius(8.0)
++        .gap(12.0)
++        .radius(10.0)
 +        .fill(p.layer1)
-+        .box_shadow(Pal::ring_in(p.border_muted))
-+        .child(text("Custom Themes").font(heading).color(p.text))
-+        .child(text("Build and save your own color themes \u{2014} saved themes also appear in the main Theme picker above.").font(BODY).color(p.muted).wrap())
++        .border(1.0, p.border_muted)
++        .child(
++            col()
++                .gap(2.0)
++                .child(text("Custom Themes").font(CARD_TITLE).color(p.text))
++                .child(
++                    text("Build and save your own color themes \u{2014} saved themes also appear in the main Theme picker above.")
++                        .font(CARD_DESC)
++                        .color(p.muted)
++                        .wrap(),
++                ),
++        )
 +        .child(presets)
 +        .child(name_row)
 +        .child(colors1)
-+        .child(colors2)
-+        .children(ed.error.as_ref().map(|e| text(e.clone()).key("ct-error").font(BODY).color(p.danger).wrap()));
++        .child(colors2);
 +    if !saved.is_empty() {
-+        let mut list = col().key("ct-saved-list").w_full().gap(6.0).child(text("Saved Custom Themes").font(BODY).color(p.muted));
-+        for t in saved {
++        let mut list = col()
++            .key("ct-saved-list")
++            .w_full()
++            .pt(4.0)
++            .gap(6.0)
++            .child(text("Saved Custom Themes").font(SAVED_HEADING).color(p.faint));
++        for t in saved.iter().rev() {
 +            let id = t.id.clone();
 +            let is_active = active == t.id;
-+            let swatch = el().w(12.0).h(12.0).radius(6.0).fill(rune::color::hex(&t.accent).unwrap_or(p.accent));
++            let bg = rune::color::hex(&t.bg).unwrap_or(p.bg_base);
++            let accent = rune::color::hex(&t.accent).unwrap_or(p.accent);
++            let text_color = rune::color::hex(&t.text).unwrap_or(p.text);
++            let swatches = row()
++                .gap(8.0)
++                .center_y()
++                .child(el().w(12.0).h(12.0).radius(3.0).fill(bg).border(1.0, p.border))
++                .child(el().w(12.0).h(12.0).radius(3.0).fill(accent))
++                .child(el().w(12.0).h(12.0).radius(3.0).fill(text_color));
 +            let apply_id = id.clone();
-+            let apply = opencode_ui::widgets::button(
-+                if is_active { "Active" } else { "Apply" },
-+                if is_active { rune_kit::ButtonVariant::GhostMuted } else { rune_kit::ButtonVariant::Neutral },
-+            )
-+            .on_press(move |s: &mut H, tx: &mut Tx| ct_apply(s, &apply_id, tx))
-+            .build(&opencode_ui::palette::kit(p))
-+            .key(format!("ct-apply-{id}"));
++            let apply_label = if is_active { "Active" } else { "Apply" };
++            let apply = press_row::<H>(
++                format!("ct-apply-{id}"),
++                apply_label.to_owned(),
++                if is_active { p.layer2 } else { p.layer1 },
++                if is_active { p.border } else { p.border_muted },
++                26.0,
++                6.0,
++                10.0,
++                0.0,
++                vec![text(apply_label)
++                    .font(if is_active { BUTTON_STRONG } else { BUTTON_MUTED })
++                    .color(if is_active { p.text } else { p.muted })],
++                move |s: &mut H, tx: &mut Tx| ct_apply(s, &apply_id, tx),
++            );
 +            let del_id = id.clone();
-+            let del = opencode_ui::widgets::button("Delete", rune_kit::ButtonVariant::GhostMuted)
++            let del = row()
++                .key(format!("ct-del-{id}"))
++                .role("button")
++                .label("Delete custom theme".to_owned())
++                .size(24.0, 24.0)
++                .radius(5.0)
++                .center()
++                .fill(Color::TRANSPARENT)
++                .focusable(true)
 +                .on_press(move |s: &mut H, tx: &mut Tx| ct_delete(s, &del_id, tx))
-+                .build(&opencode_ui::palette::kit(p))
-+                .key(format!("ct-del-{id}"));
++                .child(icon(&ic::OUTLINE_TRASH, 13.0).color(p.faint));
 +            list = list.child(
 +                row()
 +                    .key(format!("ct-saved-{id}"))
 +                    .w_full()
++                    .h(34.0)
++                    .radius(6.0)
++                    .px(10.0)
 +                    .gap(8.0)
 +                    .center_y()
-+                    .child(swatch)
-+                    .child(text(t.name.clone()).font(BODY).color(p.text).grow(1.0))
++                    .fill(if is_active { p.layer2 } else { p.bg_base })
++                    .border(1.0, if is_active { p.border } else { p.border_muted })
++                    .child(swatches)
++                    .child(
++                        text(t.name.clone())
++                            .font(if is_active { SAVED_NAME_ACTIVE } else { SAVED_NAME })
++                            .color(p.text)
++                            .truncate()
++                            .grow(1.0)
++                            .shrink()
++                            .min_w(0.0),
++                    )
 +                    .child(apply)
 +                    .child(del),
 +            );
 +        }
 +        card = card.child(list);
 +    }
-+    col().key("ollie-appearance-extras").w_full().gap(16.0).child(card)
++    card
++}
++
++fn wallpaper_card<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
++    let w = &s.settings().wallpaper;
++    let header = col()
++        .gap(2.0)
++        .child(text("Custom Background (Image & Live MP4 Video)").font(CARD_TITLE).color(p.text))
++        .child(
++            text("Upload any PNG, JPG, WebP, GIF, or looping MP4 video. Auto-Invert samples the live background in real time so text stays crisp even on bright or animated videos.")
++                .font(CARD_DESC)
++                .color(p.muted)
++                .wrap(),
++        );
++    let upload = press_row::<H>(
++        "wp-upload-btn".to_owned(),
++        "Upload Image or MP4".to_owned(),
++        p.layer2,
++        p.border,
++        28.0,
++        6.0,
++        12.0,
++        0.0,
++        vec![text("Upload Image / MP4\u{2026}").font(BUTTON_STRONG).color(p.text)],
++        |s: &mut H, tx: &mut Tx| wp_upload(s, tx),
++    );
++    let mut file_bar = row()
++        .key("wp-file-bar")
++        .w_full()
++        .h(48.0)
++        .radius(8.0)
++        .fill(p.bg_base)
++        .border(1.0, p.border_muted)
++        .px(10.0)
++        .gap(10.0)
++        .center_y();
++    if w.selected() {
++        let dot = el()
++            .w(16.0)
++            .h(16.0)
++            .radius(8.0)
++            .fill(p.muted)
++            .help("Live sampled background color used for Auto-Invert text");
++        let badge = if w.kind == WallpaperKind::Video { "MP4 LIVE VIDEO" } else { "IMAGE" };
++        let clear = press_row::<H>(
++            "wp-clear-btn".to_owned(),
++            "Remove Background".to_owned(),
++            p.layer2,
++            p.border,
++            28.0,
++            6.0,
++            12.0,
++            0.0,
++            vec![text("Remove Background").font(BUTTON_STRONG).color(p.text)],
++            |s: &mut H, tx: &mut Tx| wp_clear(s, tx),
++        );
++        file_bar = file_bar
++            .child(dot)
++            .child(
++                text(wallpaper_file_name(&w.path))
++                    .font(FILE_TEXT)
++                    .color(p.text)
++                    .truncate()
++                    .grow(1.0)
++                    .shrink()
++                    .min_w(0.0),
++            )
++            .child(text(badge.to_owned()).font(BADGE_TEXT).color(p.muted))
++            .child(upload)
++            .child(clear);
++    } else {
++        file_bar = file_bar
++            .child(
++                text("No custom background selected")
++                    .font(FILE_TEXT)
++                    .color(p.faint)
++                    .truncate()
++                    .grow(1.0)
++                    .shrink()
++                    .min_w(0.0),
++            )
++            .child(upload);
++    }
++    let contrast = wp_option_row(
++        p,
++        "Text contrast",
++        "wp-contrast-row",
++        vec![
++            wp_option::<H>(p, "wp-contrast-auto-invert", "Auto-Invert (Live)", w.contrast == WallpaperContrast::AutoInvert, |s: &mut H, tx: &mut Tx| {
++                wp_set_contrast(s, WallpaperContrast::AutoInvert, tx)
++            }),
++            wp_option::<H>(p, "wp-contrast-light", "Light Text", w.contrast == WallpaperContrast::Light, |s: &mut H, tx: &mut Tx| {
++                wp_set_contrast(s, WallpaperContrast::Light, tx)
++            }),
++            wp_option::<H>(p, "wp-contrast-dark", "Dark Text", w.contrast == WallpaperContrast::Dark, |s: &mut H, tx: &mut Tx| {
++                wp_set_contrast(s, WallpaperContrast::Dark, tx)
++            }),
++        ],
++    );
++    let visibility = wp_option_row(
++        p,
++        "Glass overlay",
++        "wp-vis-row",
++        vec![
++            wp_option::<H>(p, "wp-vis-clear", "Clear", w.visibility == WallpaperVisibility::Clear, |s: &mut H, tx: &mut Tx| {
++                wp_set_visibility(s, WallpaperVisibility::Clear, tx)
++            }),
++            wp_option::<H>(p, "wp-vis-balanced", "Balanced", w.visibility == WallpaperVisibility::Balanced, |s: &mut H, tx: &mut Tx| {
++                wp_set_visibility(s, WallpaperVisibility::Balanced, tx)
++            }),
++            wp_option::<H>(p, "wp-vis-frosted", "Frosted", w.visibility == WallpaperVisibility::Frosted, |s: &mut H, tx: &mut Tx| {
++                wp_set_visibility(s, WallpaperVisibility::Frosted, tx)
++            }),
++            wp_option::<H>(p, "wp-vis-subtle", "Subtle", w.visibility == WallpaperVisibility::Subtle, |s: &mut H, tx: &mut Tx| {
++                wp_set_visibility(s, WallpaperVisibility::Subtle, tx)
++            }),
++        ],
++    );
++    let blur = wp_option_row(
++        p,
++        "Background blur",
++        "wp-blur-row",
++        vec![
++            wp_option::<H>(p, "wp-blur-off", "Off", w.blur == WallpaperBlur::Off, |s: &mut H, tx: &mut Tx| {
++                wp_set_blur(s, WallpaperBlur::Off, tx)
++            }),
++            wp_option::<H>(p, "wp-blur-soft", "Soft", w.blur == WallpaperBlur::Soft, |s: &mut H, tx: &mut Tx| {
++                wp_set_blur(s, WallpaperBlur::Soft, tx)
++            }),
++            wp_option::<H>(p, "wp-blur-glass", "Glass", w.blur == WallpaperBlur::Glass, |s: &mut H, tx: &mut Tx| {
++                wp_set_blur(s, WallpaperBlur::Glass, tx)
++            }),
++        ],
++    );
++    let mut card = col()
++        .key("ollie-wallpaper-card")
++        .w_full()
++        .px(16.0)
++        .py(16.0)
++        .gap(12.0)
++        .radius(10.0)
++        .fill(p.layer1)
++        .border(1.0, p.border_muted)
++        .child(header)
++        .child(file_bar)
++        .child(contrast)
++        .child(visibility)
++        .child(blur);
++    if let Some(status) = &s.settings_pages().custom_theme_editor.status {
++        card = card.child(text(status.clone()).font(STATUS_TEXT).color(p.accent).wrap());
++    }
++    card
 +}
 +
  pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
      let st = s.settings();
      let f = &s.settings_pages().fonts;
-@@ -348,6 +610,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+@@ -348,6 +1013,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
          ),
          preferences::render_row(s, p, &REDUCE_MOTION),
          preferences::render_row(s, p, &SMOOTH_TIMELINE),
@@ -21453,12 +22097,17 @@ index 6828d19..d0be719 100644
          (
              "settings-text-renderer",
              setting(
-@@ -393,7 +656,9 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
+@@ -393,7 +1059,14 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
          ),
      ];
      let card = list(p, "appearance-list", super::rows(s, p, 20.0, rows));
 -    page(p, "settings-appearance-page", header(p, t!("settings.general.section.appearance"), t!("settings.appearance.description")), card)
-+    let extras = custom_themes_card::<H>(s, p);
++    let extras = col()
++        .key("ollie-appearance-extras")
++        .w_full()
++        .gap(16.0)
++        .child(custom_themes_card::<H>(s, p))
++        .child(wallpaper_card::<H>(s, p));
 +    let body = col().key("appearance-stack").w_full().gap(20.0).child(card).child(extras);
 +    page(p, "settings-appearance-page", header(p, t!("settings.general.section.appearance"), t!("settings.appearance.description")), body)
  }
@@ -21514,6 +22163,63 @@ index 146995f..c5fd865 100644
      /// Effective smooth timeline state for a window on `settled_software`: honors any explicit
      /// `smoothTimelineV2` user preference (`Some(true)` / `Some(false)`), adapts unset defaults to
      /// `false` on settled software renderers, and keeps `true` on hardware GPUs and pending
+diff --git a/features/settings/src/stored.rs b/features/settings/src/stored.rs
+index 66a696e..e235da6 100644
+--- a/features/settings/src/stored.rs
++++ b/features/settings/src/stored.rs
+@@ -16,6 +16,8 @@ pub(crate) const GLOBAL: &str = "opencode.global.dat";
+ const V3: &str = "settings.v3";
+ const RUNE: &str = "rune.settings";
+ const LANGUAGE: &str = "language";
++const CUSTOM_THEMES: &str = "olliecode.custom_themes";
++const WALLPAPER: &str = "olliecode.wallpaper";
+ 
+ /// The flat keys kept in `settings.v3`, and where: (flat key, v3 section, v3 key).
+ const SHARED: [(&str, &str, &str); 33] = [
+@@ -71,7 +73,11 @@ pub fn load() -> Settings {
+         (true, Some(rune), _) => rune,
+         (_, rune, v3) => flat(rune.unwrap_or_else(|| json!({})), v3.as_ref(), language.as_ref()),
+     };
+-    let settings = Settings::from_json(&flat);
++    let custom_themes = load_custom_themes();
++    crate::sync_custom_themes(&custom_themes);
++    let mut settings = Settings::from_json(&flat);
++    settings.custom_themes = custom_themes;
++    settings.wallpaper = load_wallpaper();
+     if before_split || corrupted_nav {
+         save(&settings);
+     }
+@@ -102,6 +108,30 @@ pub fn save(settings: &Settings) {
+     storage::write_json(GLOBAL, RUNE, &Value::Object(rune));
+ }
+ 
++fn load_custom_themes() -> Vec<crate::CustomTheme> {
++    storage::read_json(GLOBAL, CUSTOM_THEMES)
++        .and_then(|v| v.as_array().cloned())
++        .map(|a| a.iter().filter_map(crate::CustomTheme::from_value).collect())
++        .unwrap_or_default()
++}
++
++fn load_wallpaper() -> crate::Wallpaper {
++    storage::read_json(GLOBAL, WALLPAPER)
++        .map(|v| crate::Wallpaper::from_value(&v))
++        .unwrap_or_default()
++}
++
++/// Writes the saved custom themes to `opencode.global.dat` › `olliecode.custom_themes`.
++pub fn save_custom_themes(themes: &[crate::CustomTheme]) {
++    let value = Value::Array(themes.iter().map(crate::CustomTheme::to_value).collect());
++    storage::write_json(GLOBAL, CUSTOM_THEMES, &value);
++}
++
++/// Writes the custom background to `opencode.global.dat` › `olliecode.wallpaper`.
++pub fn save_wallpaper(wallpaper: &crate::Wallpaper) {
++    storage::write_json(GLOBAL, WALLPAPER, &wallpaper.to_value());
++}
++
+ /// The flat form from the split rows.
+ fn flat(mut rune: Value, v3: Option<&Value>, language: Option<&Value>) -> Value {
+     let Some(map) = rune.as_object_mut() else { return rune };
 diff --git a/features/updater/src/lib.rs b/features/updater/src/lib.rs
 index 96cbb3d..c8168af 100644
 --- a/features/updater/src/lib.rs
