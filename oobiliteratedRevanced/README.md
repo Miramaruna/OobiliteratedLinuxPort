@@ -281,6 +281,16 @@ Revanced добавляет второй плагин `oobdock`, который 
   (мерцание, 8 Гц, замирает при reduced motion).
 - Сайдбар: порядок как в форке — New session (с иконкой `+`), Home, Multi Agents, Usage,
   Leaderboard, Skills, Automations; в списке навигации тот же порядок.
+- Карточка **Custom Themes** в Appearance (как в форке): заголовок «Custom Themes», описание
+  «Build and save your own color themes — saved themes also appear in the main Theme picker above.»,
+  6 пресетов (Crimson Noir, Cyber Emerald, Ultraviolet, Solar Amber, Frost Cyan, Pure Obsidian),
+  поля Name / Canvas / Surface / Accent / Text, кнопка «Save & Apply», валидация
+  («Enter a theme name first.», «Use valid hex colors like #0d0e12 and #34d399.»), сохранённые
+  темы (`Saved Custom Themes`: Apply/Active/Delete) и регистрация `custom-*` тем в пикере;
+  хранение в `settings.json` (`customThemes`), при удалении активной темы — откат на
+  `olliecode:carbon-emerald`. Ключи: `ollie-custom-themes-card`, `ct-presets`, `ct-preset-*`,
+  `ct-name-input`, `ct-save-btn`, `ct-input-{bg,surface,accent,text}`, `ct-error`, `ct-saved-*`,
+  `ct-apply-*`, `ct-del-*`.
 - Настройка снега как в форке: Settings › Appearance → переключатель **Snow** («Let snow fall
   on the New Session screen.», `settings-snow` / `snow-switch`, по умолчанию включён).
   `Settings::snow` (`"snow"` в `settings.json`, `Settings::snow()` в `prefs.rs`), строка

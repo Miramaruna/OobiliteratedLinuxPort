@@ -413,3 +413,33 @@ at the end of the `## Deliverable Standard` / `## Deliverables` line) and writte
   carbon-emerald (фон `#0a0c10`, `px(700,60)` = `(10,12,16)` как в `/tmp/fork-draft.png`),
   в Appearance select выбрано «oobliterated Carbon Emerald»; артефакты
   `build-artifacts/revanced-home-carbon.png`, `build-artifacts/revanced-settings-carbon.{png,json}`.
+
+## Revanced: Settings › Appearance › Custom Themes card (2026-12-30)
+
+- `features/settings/src/lib.rs`: `CustomTheme { id, name, bg, surface, accent, text }`, `Settings::custom_themes`
+  (сериализация `"customThemes"` в `rune.settings`, ручной `from_value`/`to_value` без serde),
+  `sync_custom_themes()` регистрирует темы `custom-*` через `opencode_ui::themes::register` и
+  удаляет устаревшие через новый `opencode_ui::themes::unregister`, `custom_theme_tokens()`
+  строит токены `background-bg-*`, `text-text-*`, `icon-icon-*`, `border-border-*` из четырёх
+  hex-цветов (Canvas/Surface/Accent/Text); `load()` синхронизирует темы при старте.
+- `crates/opencode-ui/src/themes.rs`: `unregister(id)` — удаляет тему, добавленную `register`,
+  сохраняя активную тему (или откатываясь на дефолт).
+- `features/settings/src/pages/appearance.rs`: карточка `ollie-appearance-extras` /
+  `ollie-custom-themes-card` под списком Appearance (в `appearance-stack`): заголовок
+  «Custom Themes», описание, 6 пресетов (`ct-preset-Crimson Noir` … `ct-preset-Pure Obsidian`
+  с цветными точками), строка `ct-name-row` (`ct-name-input`, `ct-save-btn` «Save & Apply»),
+  поля `ct-input-bg`/`ct-input-surface`/`ct-input-accent`/`ct-input-text` со свотчами,
+  ошибки `ct-error` («Enter a theme name first.», «Use valid hex colors like #0d0e12 and
+  #34d399.»), список `ct-saved-list` с `ct-saved-{id}` / `ct-apply-{id}` (Active/Apply) /
+  `ct-del-{id}` (Delete), тост `Saved & applied custom theme "<name>"`; при удалении активной
+  темы выбор откатывается на `olliecode:carbon-emerald`.
+- `features/settings/src/pages/mod.rs`: состояние `custom_theme_editor: appearance::CustomThemes`
+  в `pages::State` и его `blur`.
+- Verified: build EXIT:0; `--scene settings-appearance --size 1440x1400` показывает карточку
+  (`ollie-custom-themes-card`, `ct-presets`, `ct-name-input`, `ct-save-btn`, `ct-input-*`);
+  скрипт: пресет Ultraviolet + пустое имя + Save → `ct-error` «Enter a theme name first.»;
+  имя «Neon Test» + Save → `ct-saved-custom-neon-test`, `ct-apply-custom-neon-test` «Active»,
+  `ct-del-custom-neon-test`, тост, фон окна становится `#0d0b14` (Ultraviolet), в пикере тем
+  появляется `settings-theme-opt-custom-neon-test`; Delete → список пуст, тема возвращается на
+  «oobliterated Carbon Emerald». Артефакты: `build-artifacts/revanced-settings-customthemes.{png,json}`,
+  `build-artifacts/revanced-customtheme-saved.{png,json}`. Патч перегенерирован.
