@@ -200,6 +200,17 @@ module.exports = plugin.defineWindow((ctx) => {
                 );
             });
 
+            left.push(
+                dockButton(
+                    prefix + "-skills",
+                    "Skills",
+                    "",
+                    "icon-weaker",
+                    () => run("skills.open"),
+                    "Open the Oobliterated Skill Vault"
+                )
+            );
+
             const right = [
                 dockButton(
                     prefix + "-shield",
