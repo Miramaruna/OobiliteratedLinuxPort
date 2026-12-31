@@ -412,10 +412,18 @@ index b436857..b05d826 100644
          for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
              let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
 diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
-index 57b6aa1..45d37c6 100644
+index 57b6aa1..912060c 100644
 --- a/apps/desktop/src/app.rs
 +++ b/apps/desktop/src/app.rs
-@@ -494,7 +494,7 @@ impl App {
+@@ -474,6 +474,7 @@ impl App {
+         crate::shell::navigation::groups::restore(self);
+         tabs::navigation_switch::restore(self);
+         view::sidebar::recent_view::restore(self);
++        crate::shell::chat_org::restore(self);
+         self.load_open_in();
+         // Not `persists()`: the source goes live below, so that reads false here in every launch.
+         if attended() {
+@@ -494,7 +495,7 @@ impl App {
                  let on_sidecar = match &*self.route {
                      Route::Session { server, .. } => server.is_sidecar(),
                      Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && t.server.is_sidecar()),
@@ -424,7 +432,7 @@ index 57b6aa1..45d37c6 100644
                  };
                  if on_sidecar {
                      *self.route = Route::Home;
-@@ -772,7 +772,7 @@ impl App {
+@@ -772,7 +773,7 @@ impl App {
              match &*self.route {
                  Route::Session { id, .. } => self.session(id).map(|s| s.directory.clone()),
                  Route::Draft(_) => Some(self.draft_dir().to_owned()),
@@ -503,8 +511,20 @@ index 6cb44e9..636514d 100644
  }
  
  /// Evaluates startup eligibility once `view::splash::SPLASH` has settled into `Revealed`.
+diff --git a/apps/desktop/src/exports.rs b/apps/desktop/src/exports.rs
+index 5c1872b..06529bf 100644
+--- a/apps/desktop/src/exports.rs
++++ b/apps/desktop/src/exports.rs
+@@ -8,6 +8,7 @@
+ pub(crate) use crate::shell::{
+     appearance,
+     appearance::{background, knobs, language, text_rendering},
++    chat_org,
+     chrome::{compositor, forms, glyph_masks, icons, scrollbar, status_toast, wheel, widgets},
+     commands,
+     commands::type_to_compose,
 diff --git a/apps/desktop/src/kernel.rs b/apps/desktop/src/kernel.rs
-index ecf3bdd..f49732e 100644
+index ecf3bdd..a85d66d 100644
 --- a/apps/desktop/src/kernel.rs
 +++ b/apps/desktop/src/kernel.rs
 @@ -224,6 +224,9 @@ pub fn build() -> Kernel<App> {
@@ -525,6 +545,14 @@ index ecf3bdd..f49732e 100644
      b.with_feature(&crate::subagents::SubagentsFeature);
      b.with_feature(&crate::switcher::SwitcherFeature);
      b.with_feature(&crate::surfaces::terminal::TerminalSurfaceFeature);
+@@ -399,6 +403,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
+     b.register_slot(&crate::session_viewed::VIEWING);
+     b.register_slot(&crate::tabs::navigation_switch::NAV_SWITCH);
+     b.register_slot(&crate::view::sidebar::recent_view::RECENT_VIEW);
++    b.register_slot(&crate::chat_org::CHAT_ORG);
+     b.register_slot(&crate::view::sidebar::rows::SIDEBAR_TOP_ANCHORS);
+     b.register_slot(&crate::view::home::tip::PROVIDER_TIP);
+     b.register_slot(&crate::shell::perf::PERF);
 diff --git a/apps/desktop/src/plugin_host/bridge/servers.rs b/apps/desktop/src/plugin_host/bridge/servers.rs
 index 70fe717..69e1b7e 100644
 --- a/apps/desktop/src/plugin_host/bridge/servers.rs
@@ -538,6 +566,19 @@ index 70fe717..69e1b7e 100644
      };
      let c = all(app).into_iter().find(|c| !c.by_address() && c.key == server.as_str() && c.rec.state != ServerState::Ready)?;
      crate::plugin_host::surfaces::server_cover(app, p, &c.key, &c.rec, &tab)
+diff --git a/apps/desktop/src/plugin_host/mod.rs b/apps/desktop/src/plugin_host/mod.rs
+index 6ee7631..de301de 100644
+--- a/apps/desktop/src/plugin_host/mod.rs
++++ b/apps/desktop/src/plugin_host/mod.rs
+@@ -69,7 +69,7 @@ pub use surfaces::{
+     WindowSlotRender, dialog_card, dialog_view_in, draft_composer_after_slots, file_viewer, has_live_settings_section, has_running_slot, has_slot,
+     home_main_slots, message_footer_slots, message_footer_version, message_menu_slots, pill_views, popover_view,
+     settings_page, settings_page_actions, settings_page_icon, settings_page_ids, settings_page_key,
+-    settings_page_title, settings_pages, sidebar_header_slots, sidebar_items, sidebar_section_slots, slot_with_orders, titlebar_items,
++    settings_page_title, settings_pages, sidebar_footer_slots, sidebar_header_slots, sidebar_items, sidebar_section_slots, slot_with_orders, titlebar_items,
+     invalidate_perf_window_slots, window_overlay_slots, window_slot,
+ };
+ pub(crate) use surfaces::WINDOW_SLOT_REGIONS;
 diff --git a/apps/desktop/src/plugin_host/native/app_control.rs b/apps/desktop/src/plugin_host/native/app_control.rs
 index 5f71517..71412e1 100644
 --- a/apps/desktop/src/plugin_host/native/app_control.rs
@@ -577,7 +618,7 @@ index 7f31365..48659f7 100644
          crate::Route::Session { id: session, .. } => {
              // `code_block_actions` buttons render statically from recorded contributions
 diff --git a/apps/desktop/src/plugin_host/ui/slots.rs b/apps/desktop/src/plugin_host/ui/slots.rs
-index 1434b5b..cb49cc1 100644
+index 1434b5b..5aefbf3 100644
 --- a/apps/desktop/src/plugin_host/ui/slots.rs
 +++ b/apps/desktop/src/plugin_host/ui/slots.rs
 @@ -209,7 +209,7 @@ pub(super) fn active_context(app: &App) -> (&str, Option<Cow<'_, str>>) {
@@ -589,6 +630,54 @@ index 1434b5b..cb49cc1 100644
              let server = crate::servers::runtime::active(app).as_str();
              let dir = app.home_selected().map(|p| Cow::Borrowed(p.directory.as_str()));
              (server, dir)
+@@ -309,9 +309,32 @@ pub fn message_menu_slots(app: &App, p: &Pal, session: &str, message: &str, role
+     })
+ }
+ 
+-/// Plugins' `sidebar.section` slot content in the left navigation sidebar.
++fn sidebar_section_filtered(app: &App, p: &Pal, footer: bool) -> Vec<El> {
++    let at = SlotName::SidebarSection;
++    let name = at.as_str();
++    let Some(mut found) = some_slots(app, name) else { return Vec::new() };
++    found.retain(|(_, _, id, _)| (id == "sidebar-footer") == footer);
++    if found.is_empty() {
++        return Vec::new();
++    }
++    let (server, dir) = active_context(app);
++    let (srv, dir_ref) = (norm_opt_str(Some(server)), norm_opt_str(dir.as_deref()));
++    let ph = hash_of(&(srv, dir_ref));
++    render_ordered(app, p, found, |id| format!("slot:{name}:{id}"), ph, || {
++        map([("server", opt_str(srv)), ("directory", opt_str(dir_ref))])
++    })
++}
++
++/// Plugins' `sidebar.section` slot content in the left navigation sidebar (everything except the
++/// footer section, which the host draws at the bottom in [`sidebar_footer_slots`]).
+ pub fn sidebar_section_slots(app: &App, p: &Pal) -> Vec<El> {
+-    context_slots(app, p, SlotName::SidebarSection)
++    sidebar_section_filtered(app, p, false)
++}
++
++/// Plugins' `sidebar.section` footer slot content (`sidebar-footer`) inside the host-drawn
++/// `plugin-sidebar-footer`.
++pub fn sidebar_footer_slots(app: &App, p: &Pal) -> Vec<El> {
++    sidebar_section_filtered(app, p, true)
+ }
+ 
+ /// Plugins' `sidebar.header` compact action slot content in the left navigation sidebar header.
+diff --git a/apps/desktop/src/plugin_host/ui/surfaces.rs b/apps/desktop/src/plugin_host/ui/surfaces.rs
+index 2eaeff9..b6d40d5 100644
+--- a/apps/desktop/src/plugin_host/ui/surfaces.rs
++++ b/apps/desktop/src/plugin_host/ui/surfaces.rs
+@@ -351,7 +351,7 @@ fn take<S: Clone>(list: &[Contrib<S>], f: &str) -> Vec<(&'static str, S, Option<
+ pub use super::slots::{
+     draft_composer_after_slots, has_running_slot, has_slot, home_main_slots,
+     message_footer_slots, message_footer_version, message_menu_slots, pill_views,
+-    sidebar_header_slots, sidebar_items, sidebar_section_slots, slot_with_orders, titlebar_items,
++    sidebar_footer_slots, sidebar_header_slots, sidebar_items, sidebar_section_slots, slot_with_orders, titlebar_items,
+     window_overlay_slots,
+ };
+ pub(crate) use super::window_slots::WINDOW_SLOT_REGIONS;
 diff --git a/apps/desktop/src/session/meta/flags.rs b/apps/desktop/src/session/meta/flags.rs
 index fae2bf9..18129ef 100644
 --- a/apps/desktop/src/session/meta/flags.rs
@@ -602,6 +691,322 @@ index fae2bf9..18129ef 100644
      };
      let event = match raw_dir {
          Some(raw_dir) => Event::Ensure { server, raw_dir },
+diff --git a/apps/desktop/src/shell/chat_org.rs b/apps/desktop/src/shell/chat_org.rs
+new file mode 100644
+index 0000000..40992ee
+--- /dev/null
++++ b/apps/desktop/src/shell/chat_org.rs
+@@ -0,0 +1,310 @@
++//! Chat organization state for the sidebar's open-chats list: pins, custom titles, collapsed
++//! folders, the Previous chats section, drag overrides and per-folder sort modes.
++//!
++//! Persisted globally in `opencode.global.dat` under `"olliecode.chat_org"` in the fork's shape
++//! (seven fields, camelCase).
++
++use std::cell::RefCell;
++use std::collections::{BTreeMap, BTreeSet, HashMap};
++
++use opencode_kernel::Slot;
++use rune::Tracked;
++use serde_json::{Map, Value, json};
++
++use crate::App;
++
++pub static CHAT_ORG: Slot<ChatOrgState> = Slot::new();
++
++const GLOBAL: &str = "opencode.global.dat";
++const KEY: &str = "olliecode.chat_org";
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
++pub enum PinColor {
++    Blue,
++    Green,
++    Orange,
++    Purple,
++    Pink,
++    Cyan,
++    Gray,
++}
++
++impl PinColor {
++    pub const ALL: [PinColor; 7] = [
++        PinColor::Blue,
++        PinColor::Green,
++        PinColor::Orange,
++        PinColor::Purple,
++        PinColor::Pink,
++        PinColor::Cyan,
++        PinColor::Gray,
++    ];
++
++    pub fn name(self) -> &'static str {
++        match self {
++            PinColor::Blue => "blue",
++            PinColor::Green => "green",
++            PinColor::Orange => "orange",
++            PinColor::Purple => "purple",
++            PinColor::Pink => "pink",
++            PinColor::Cyan => "cyan",
++            PinColor::Gray => "gray",
++        }
++    }
++
++    pub fn label(self) -> &'static str {
++        match self {
++            PinColor::Blue => "Steel",
++            PinColor::Green => "Sage",
++            PinColor::Orange => "Copper",
++            PinColor::Purple => "Iris",
++            PinColor::Pink => "Rose",
++            PinColor::Cyan => "Teal",
++            PinColor::Gray => "Zinc",
++        }
++    }
++
++    pub fn hex(self) -> &'static str {
++        match self {
++            PinColor::Blue => "#569becff",
++            PinColor::Green => "#4ab074ff",
++            PinColor::Orange => "#db7c3dff",
++            PinColor::Purple => "#9f85e5ff",
++            PinColor::Pink => "#d771a4ff",
++            PinColor::Cyan => "#00adbcff",
++            PinColor::Gray => "#9399a2ff",
++        }
++    }
++
++    pub fn parse(raw: Option<&str>) -> PinColor {
++        match raw {
++            Some("green") => PinColor::Green,
++            Some("orange") => PinColor::Orange,
++            Some("purple") => PinColor::Purple,
++            Some("pink") => PinColor::Pink,
++            Some("cyan") => PinColor::Cyan,
++            Some("gray") => PinColor::Gray,
++            _ => PinColor::Blue,
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
++pub enum SortMode {
++    #[default]
++    Manual,
++    Updated,
++    Created,
++    Attention,
++}
++
++impl SortMode {
++    pub const ALL: [SortMode; 4] = [SortMode::Updated, SortMode::Created, SortMode::Attention, SortMode::Manual];
++
++    pub fn name(self) -> &'static str {
++        match self {
++            SortMode::Manual => "manual",
++            SortMode::Updated => "updated",
++            SortMode::Created => "created",
++            SortMode::Attention => "attention",
++        }
++    }
++
++    pub fn parse(raw: Option<&str>) -> SortMode {
++        match raw {
++            Some("updated") => SortMode::Updated,
++            Some("created") => SortMode::Created,
++            Some("attention") => SortMode::Attention,
++            _ => SortMode::Manual,
++        }
++    }
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct PinnedChat {
++    pub id: String,
++    pub color: PinColor,
++}
++
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++pub struct ChatOrg {
++    pub pinned: Vec<PinnedChat>,
++    pub custom_titles: BTreeMap<String, String>,
++    pub collapsed_folders: BTreeSet<String>,
++    pub previous_open: bool,
++    pub folder_overrides: BTreeMap<String, String>,
++    pub folder_chat_order: BTreeMap<String, Vec<String>>,
++    pub folder_sort: BTreeMap<String, SortMode>,
++}
++
++impl ChatOrg {
++    pub fn to_json(&self) -> Value {
++        let pinned: Vec<Value> = self
++            .pinned
++            .iter()
++            .map(|p| json!({ "id": &p.id, "color": p.color.name() }))
++            .collect();
++        let collapsed: Vec<&str> = self.collapsed_folders.iter().map(String::as_str).collect();
++        let mut sort = Map::new();
++        for (path, mode) in &self.folder_sort {
++            sort.insert(path.clone(), Value::String(mode.name().to_owned()));
++        }
++        json!({
++            "pinned": pinned,
++            "customTitles": &self.custom_titles,
++            "collapsedFolders": collapsed,
++            "previousOpen": self.previous_open,
++            "folderOverrides": &self.folder_overrides,
++            "folderChatOrder": &self.folder_chat_order,
++            "folderSort": Value::Object(sort),
++        })
++    }
++
++    pub fn from_json(v: &Value) -> ChatOrg {
++        let mut org = ChatOrg::default();
++        if let Some(arr) = v.get("pinned").and_then(Value::as_array) {
++            for item in arr {
++                let Some(id) = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) else { continue };
++                let color = PinColor::parse(item.get("color").and_then(Value::as_str));
++                if !org.pinned.iter().any(|p| p.id == id) {
++                    org.pinned.push(PinnedChat { id: id.to_owned(), color });
++                }
++            }
++        }
++        if let Some(obj) = v.get("customTitles").and_then(Value::as_object) {
++            for (k, val) in obj {
++                if let Some(s) = val.as_str() {
++                    org.custom_titles.insert(k.clone(), s.to_owned());
++                }
++            }
++        }
++        if let Some(arr) = v.get("collapsedFolders").and_then(Value::as_array) {
++            for item in arr {
++                if let Some(s) = item.as_str() {
++                    org.collapsed_folders.insert(s.to_owned());
++                }
++            }
++        }
++        org.previous_open = v.get("previousOpen").and_then(Value::as_bool).unwrap_or(false);
++        if let Some(obj) = v.get("folderOverrides").and_then(Value::as_object) {
++            for (k, val) in obj {
++                if let Some(s) = val.as_str() {
++                    org.folder_overrides.insert(k.clone(), s.to_owned());
++                }
++            }
++        }
++        if let Some(obj) = v.get("folderChatOrder").and_then(Value::as_object) {
++            for (k, val) in obj {
++                let Some(arr) = val.as_array() else { continue };
++                let ids: Vec<String> = arr.iter().filter_map(Value::as_str).map(str::to_owned).collect();
++                org.folder_chat_order.insert(k.clone(), ids);
++            }
++        }
++        if let Some(obj) = v.get("folderSort").and_then(Value::as_object) {
++            for (k, val) in obj {
++                let mode = SortMode::parse(val.as_str());
++                org.folder_sort.insert(k.clone(), mode);
++            }
++        }
++        org
++    }
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct DragTarget {
++    /// The target group's element key (`folder-grp-<path>`).
++    pub group_key: String,
++    /// The target folder path; `None` for the General group (not a drop target).
++    pub folder: Option<String>,
++    pub index: usize,
++    /// Drop line position in window points.
++    pub line_y: f32,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct DragState {
++    pub uid: String,
++    pub id: String,
++    pub pointer: [f32; 2],
++    pub target: Option<DragTarget>,
++}
++
++#[derive(Default)]
++pub struct ChatOrgState {
++    pub org: ChatOrg,
++    pub drag: Option<DragState>,
++    pub version: u64,
++    pub rects: RefCell<HashMap<String, [f32; 4]>>,
++}
++
++pub fn org(s: &App) -> &ChatOrg {
++    &s.kernel.slots.get(&CHAT_ORG).org
++}
++
++pub fn version(s: &App) -> u64 {
++    s.kernel.slots.untracked(&CHAT_ORG).version
++}
++
++pub fn drag(s: &App) -> &Option<DragState> {
++    &s.kernel.slots.get(&CHAT_ORG).drag
++}
++
++pub fn restore(s: &mut App) {
++    let org = crate::storage::json(GLOBAL, KEY).map(|v| ChatOrg::from_json(&v)).unwrap_or_default();
++    let st = s.kernel.slots.get_mut(&CHAT_ORG);
++    st.org = org;
++    st.drag = None;
++    st.version = st.version.wrapping_add(1);
++}
++
++pub fn update(s: &mut App, f: impl FnOnce(&mut ChatOrg)) {
++    let persists = s.persists();
++    let st = s.kernel.slots.get_mut(&CHAT_ORG);
++    let before = st.org.clone();
++    f(&mut st.org);
++    if st.org != before {
++        st.version = st.version.wrapping_add(1);
++        if persists {
++            let json = st.org.to_json();
++            crate::storage::set_json(GLOBAL, KEY, &json);
++        }
++    }
++}
++
++pub fn set_drag(s: &mut App, next: Option<DragState>) {
++    let st = s.kernel.slots.get_mut(&CHAT_ORG);
++    if st.drag != next {
++        st.drag = next;
++        st.version = st.version.wrapping_add(1);
++    }
++}
++
++/// Digest of everything the sidebar's chat organization reads besides open tabs, mixed into
++/// `sidebar_sessions_stamp` so its region rebuilds on organization changes and session edits.
++pub fn sidebar_stamp(s: &App) -> u64 {
++    use std::hash::{Hash, Hasher};
++    let mut h = std::hash::DefaultHasher::new();
++    version(s).hash(&mut h);
++    for p in Tracked::untracked(&s.projects) {
++        (p.directory.as_str(), p.name.as_str(), p.active).hash(&mut h);
++    }
++    for ses in Tracked::untracked(&s.sessions) {
++        (
++            ses.id.as_str(),
++            &*ses.title,
++            ses.parent.as_deref(),
++            ses.directory.as_str(),
++            ses.project.as_str(),
++            ses.updated,
++            ses.created,
++            ses.unread(),
++            ses.is_archived(),
++            ses.outcome_str(),
++        )
++            .hash(&mut h);
++    }
++    for t in Tracked::untracked(&s.tabs) {
++        (t.id.as_str(), t.is_draft(), t.directory.as_str(), t.title.as_str(), t.server.as_str()).hash(&mut h);
++    }
++    h.finish()
++}
 diff --git a/apps/desktop/src/shell/commands/mod.rs b/apps/desktop/src/shell/commands/mod.rs
 index 343421c..f695ebd 100644
 --- a/apps/desktop/src/shell/commands/mod.rs
@@ -683,10 +1088,17 @@ index f51cc41..2cd0d4e 100644
          MenuItem::separator().menu("Help"),
          act_item(m, "Help/ShareFeedback", t!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL)),
 diff --git a/apps/desktop/src/shell/mod.rs b/apps/desktop/src/shell/mod.rs
-index f1eff44..f7328a3 100644
+index f1eff44..cffafe2 100644
 --- a/apps/desktop/src/shell/mod.rs
 +++ b/apps/desktop/src/shell/mod.rs
-@@ -8,6 +8,7 @@ pub mod memory_reclaim;
+@@ -1,5 +1,6 @@
+ pub mod app_state;
+ pub mod appearance;
++pub mod chat_org;
+ pub mod chrome;
+ pub mod commands;
+ pub mod diag;
+@@ -8,6 +9,7 @@ pub mod memory_reclaim;
  pub mod menus;
  pub mod narrow;
  pub mod nav;
@@ -1019,7 +1431,7 @@ index 15e6e3d..a985d41 100644
  }
  
 diff --git a/apps/desktop/src/shell/tabs/actions.rs b/apps/desktop/src/shell/tabs/actions.rs
-index 7fb4fe5..0f944b2 100644
+index 7fb4fe5..84bdd66 100644
 --- a/apps/desktop/src/shell/tabs/actions.rs
 +++ b/apps/desktop/src/shell/tabs/actions.rs
 @@ -147,7 +147,7 @@ impl App {
@@ -1040,6 +1452,21 @@ index 7fb4fe5..0f944b2 100644
          }
      }
  
+@@ -762,7 +762,13 @@ impl App {
+             NavSurface::Sections => crate::tabs::sections::visible_uids(self).unwrap_or_else(plain),
+             NavSurface::NewNavSessions => crate::shell::navigation::list::visible_uids(self),
+             NavSurface::NewNavTabs => crate::shell::navigation::tabs::visible_uids(self),
+-            NavSurface::Narrow | NavSurface::PlainTabs => plain(),
++            NavSurface::Narrow | NavSurface::PlainTabs => {
++                if crate::view::sidebar::chats::active(self) {
++                    crate::view::sidebar::chats::visible_uids(self)
++                } else {
++                    plain()
++                }
++            }
+         };
+         crate::tabs::strip_motion::without_closing(self, order)
+     }
 diff --git a/apps/desktop/src/shell/view/composer/dock.rs b/apps/desktop/src/shell/view/composer/dock.rs
 index 3ed8bec..9b3f38a 100644
 --- a/apps/desktop/src/shell/view/composer/dock.rs
@@ -1357,10 +1784,29 @@ index 4f9b6e1..069b1cf 100644
  pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
      // Sync thread-local `ROWS_WRAP` / `COMPACT` before checking the cache so multi-window hits
 diff --git a/apps/desktop/src/shell/view/sidebar.rs b/apps/desktop/src/shell/view/sidebar.rs
-index 868f853..a7148ac 100644
+index 868f853..549eda6 100644
 --- a/apps/desktop/src/shell/view/sidebar.rs
 +++ b/apps/desktop/src/shell/view/sidebar.rs
-@@ -316,6 +316,10 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
+@@ -15,6 +15,8 @@ mod menu;
+ mod peek_chrome;
+ pub(crate) mod grouping;
+ pub(crate) mod pinned_area;
++pub(crate) mod chats;
++pub(crate) mod footer;
+ pub(crate) mod recent;
+ pub(crate) mod recent_view;
+ pub(crate) mod pins;
+@@ -276,6 +278,9 @@ fn sidebar_sessions_stamp(s: &App) -> (u8, u64, u64) {
+     }
+     use crate::tabs::actions::NavSurface;
+     match s.nav_surface() {
++        NavSurface::Narrow | NavSurface::PlainTabs if chats::active(s) => {
++            (3, super::tab_strip::open_tabs_sessions_stamp(s, false), crate::chat_org::sidebar_stamp(s))
++        }
+         NavSurface::Narrow
+         | NavSurface::PlainTabs
+         | NavSurface::Sections
+@@ -316,6 +321,10 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
          (
              matches!(rune::Tracked::untracked(&s.route), Route::Home),
              matches!(rune::Tracked::untracked(&s.route), Route::Automations),
@@ -1371,7 +1817,7 @@ index 868f853..a7148ac 100644
          ),
          // Native gutters are measured after layout, outside Tracked state. A list must
          // rebuild once when its scrollbar appears/disappears, even if its rows are unchanged.
-@@ -342,6 +346,10 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -342,6 +351,10 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
          let route = rune::Tracked::untracked(&s.route);
          let home = *route == Route::Home && !settings_open;
          let automations_open = *route == Route::Automations && !settings_open;
@@ -1382,7 +1828,7 @@ index 868f853..a7148ac 100644
          let nav_proto = s.settings.navigation_prototype();
          let proj_nav = s.project_navigation();
          let actions_inputs = (
-@@ -349,17 +357,20 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+@@ -349,17 +362,20 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
              opencode_i18n::locale().id(),
              session_view::scroller::device_scale().to_bits(),
              crate::keymap::overrides::version(),
@@ -1406,7 +1852,15 @@ index 868f853..a7148ac 100644
      let has_native_header = chrome.sidebar_header();
      let header_standalone = !has_native_header && !header_slots.is_empty();
      let mut header_slots_iter = Some(header_slots);
-@@ -427,8 +438,8 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
+@@ -402,6 +418,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
+         }))
+         .children(selection::bar(s, p))
+         .children(crate::plugin_host::sidebar_items(s, p))
++        .child(footer::footer(s, p))
+ }
+ 
+ /// Native sidebar header row (macOS/Linux side tabs), isolated in its own `"sidebar-header"`
+@@ -427,8 +444,8 @@ fn native_header(s: &App, p: &Pal, lights_end: f32, header_slots: Vec<El>) -> El
  
  /// Home, Search sessions and New session; Customize trades Home for Settings at the end;
  /// Consolidated lists New session, Sessions and Settings (`titlebar.tsx`, #64668).
@@ -1417,7 +1871,7 @@ index 868f853..a7148ac 100644
          .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
          .preserve_focus_on_press(true)
          .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
-@@ -459,23 +470,52 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
+@@ -459,26 +476,144 @@ fn actions(p: &Pal, home: bool, automations_open: bool, settings_open: bool, nav
              .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
              .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx))
      };
@@ -1460,20 +1914,1324 @@ index 868f853..a7148ac 100644
          out.push(automations());
          out.push(settings());
      } else {
-+        out.push(new());
-         out.push(home_row());
+-        out.push(home_row());
 -        out.push(search());
-+        out.push(agentkit());
-+        out.push(usage());
-+        out.push(leaderboard());
-+        out.push(skills());
-         out.push(automations());
+-        out.push(automations());
 -        out.push(new());
++        let new_label: String = t!("command.session.new").into();
++        let new_keys = crate::keymap::Bind::TabNew.keycaps();
++        let new_help = if new_keys.is_empty() { new_label.clone() } else { format!("{new_label} {}", new_keys.join(" ")) };
++        let new = || {
++            row()
++                .key("new")
++                .role("button")
++                .label(new_label.clone())
++                .help(new_help.clone())
++                .w_full()
++                .h(32.0)
++                .px(8.0)
++                .gap(8.0)
++                .center_y()
++                .radius(8.0)
++                .focus_inset(p)
++                .fill(p.layer1)
++                .hover(p.layer2)
++                .press(p.pressed)
++                .matched(super::titlebar::NAV_NEW)
++                .matched_crop()
++                .motion(GLIDE)
++                .preserve_focus_on_press(true)
++                .on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx))
++                .on_secondary_press(|s: &mut App, press, tx| crate::recently_closed::open(s, press, tx))
++                .child(icon(&ic::PLUS, 16.0).color(p.text))
++                .child(
++                    text(new_label.clone())
++                        .font(TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04))
++                        .color(p.text)
++                        .grow(1.0)
++                        .shrink()
++                        .min_w(0.0)
++                        .truncate(),
++                )
++        };
++        out.push(col().key("sidebar-primary-bar").w_full().mb(6.0).child(new()));
++        out.push(
++            fork_action_row(p, "home", &pinned_area::SESSIONS_STACK, t!("home.title"), vec!["Alt".into(), "Home".into()], home)
++                .matched(super::titlebar::NAV_HOME)
++                .matched_crop()
++                .motion(GLIDE)
++                .on_press(|s: &mut App, tx: &mut Tx| {
++                    s.toggle_home(tx);
++                }),
++        );
++        out.push(
++            fork_action_row(p, "sidebar-multi-agents", &ic::CUBE, "Multi Agents", vec![], agentkit_open)
++                .matched(super::titlebar::NAV_AGENTKIT)
++                .matched_crop()
++                .motion(GLIDE)
++                .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::agentkit::toggle(s, tx)),
++        );
++        out.push(
++            fork_action_row(p, "sidebar-usage", &ic::WINDOW_ANALYTICS, "Usage", vec![], usage_open)
++                .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::usage::toggle_usage(s, tx)),
++        );
++        out.push(
++            fork_action_row(p, "sidebar-leaderboard", &crate::surfaces::usage::TROPHY, "Leaderboard", vec![], leaderboard_open)
++                .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::usage::toggle_leaderboard(s, tx)),
++        );
++        out.push(
++            fork_action_row(p, "sidebar-skills", &ic::POST_SKILL, "Skills", vec![], skills_open)
++                .on_press(|s: &mut App, tx: &mut Tx| crate::surfaces::skills::toggle_skills(s, tx)),
++        );
      }
 +    let _ = search;
      out
  }
  
++fn fork_action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str, keys: Vec<String>, pressed: bool) -> El {
++    let ink = if pressed { p.text } else { p.muted };
++    let help = if keys.is_empty() { None } else { Some(format!("{label} {}", keys.join(" "))) };
++    let mut r = row().key(key).role("button").label(label);
++    if let Some(help) = help {
++        r = r.help(help);
++    }
++    let r = r
++        .w_full()
++        .h(28.0)
++        .px(8.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover_group()
++        .hover(if pressed { Color::TRANSPARENT } else { p.hover })
++        .press(if pressed { Color::TRANSPARENT } else { p.pressed })
++        .hover_motion(INSTANT, INSTANT)
++        .child(icon(glyph, 16.0).color(ink).group_color(p.text))
++        .child(
++            text(label.to_owned())
++                .font(TextStyle::new(13.0, 440.0).lh(16.0))
++                .color(ink)
++                .group_color(p.text)
++                .shrink()
++                .truncate(),
++        );
++    if pressed { r.fill(p.pressed) } else { r }
++}
++
+ /// The sidebar's list: shares `App::nav_surface` with `App::nav_order` so rendered order and
+ /// keyboard navigation never drift apart.
+ fn list(s: &App, p: &Pal) -> El {
+@@ -497,7 +632,13 @@ fn list(s: &App, p: &Pal) -> El {
+         NavSurface::Sections => sections::list(s, p, None),
+         NavSurface::NewNavSessions => crate::shell::navigation::list::view(s, p),
+         NavSurface::NewNavTabs => crate::shell::navigation::tabs::vertical(s, p),
+-        NavSurface::Narrow | NavSurface::PlainTabs => tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None),
++        NavSurface::Narrow | NavSurface::PlainTabs => {
++            if chats::active(s) {
++                chats::open_chats(s, p)
++            } else {
++                tab_strip(s, p, "tabs", TabOrientation::Vertical, None, None)
++            }
++        }
+     }
+ }
+ 
+diff --git a/apps/desktop/src/shell/view/sidebar/chats.rs b/apps/desktop/src/shell/view/sidebar/chats.rs
+new file mode 100644
+index 0000000..05e2cbe
+--- /dev/null
++++ b/apps/desktop/src/shell/view/sidebar/chats.rs
+@@ -0,0 +1,1117 @@
++//! The fork's open-chats sidebar: Pinned chats, the Projects header, collapsible folder groups
++//! with per-folder sort and new-chat buttons, chat rows with status marks and close buttons,
++//! drag-and-drop folder moves, and the Previous chats section at the bottom.
++
++use std::collections::{HashMap, HashSet};
++
++use opencode_i18n::t;
++use rune_kit::ScrollBar as _;
++
++use super::*;
++use crate::chat_org::{self, ChatOrg, DragState, DragTarget, PinColor, PinnedChat, SortMode};
++use crate::popup::{self, Item, Menu};
++use crate::session_menu::{Spot, Target};
++use crate::tabs::{Tab, tab_title};
++
++pub(super) static CHEVRON_RIGHT: Icon = Icon {
++    name: "ollie-chevron-right",
++    view: 16.0,
++    body: r#"<path d="M6 3.75L10.25 8L6 12.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
++};
++
++static OLLIE_PIN: Icon = Icon {
++    name: "ollie-pin",
++    view: 16.0,
++    body: r#"<path d="M9.8 2.2L13.8 6.2L12.6 7.4L11.5 6.8L8.8 9.5L9.4 11.7L8.2 12.9L5.6 10.3L2.5 13.4L2.6 13.5L5.7 10.4L3.1 7.8L4.3 6.6L6.5 7.2L9.2 4.5L8.6 3.4L9.8 2.2Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" fill="none"/>"#,
++};
++
++static OOB_SORT: Icon = Icon {
++    name: "oob-sort",
++    view: 16.0,
++    body: r#"<path d="M3 4.75H13M5 8H11M7 11.25H9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>"#,
++};
++
++static CLOCK: Icon = Icon {
++    name: "clock",
++    view: 16.0,
++    body: r#"<path d="M14.5 8C14.5 11.5899 11.5899 14.5 8 14.5C4.41015 14.5 1.5 11.5899 1.5 8C1.5 4.41015 4.41015 1.5 8 1.5C11.5899 1.5 14.5 4.41015 14.5 8Z" stroke="currentColor"/><path d="M8 4.5V8L10.5 9.75" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"#,
++};
++
++const SECTION: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
++const FOLDER_NAME: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
++const CHAT: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
++const CHAT_STRONG: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
++const PREV: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
++
++const DAY_MS: i64 = 86_400_000;
++
++fn hex(s: &str) -> Color {
++    rune::color::hex(s).unwrap_or(Color::BLACK)
++}
++
++fn section_ink() -> Color {
++    hex("#86888c")
++}
++
++fn pin_ink(color: PinColor) -> Color {
++    hex(color.hex())
++}
++
++pub(crate) fn active(s: &App) -> bool {
++    s.tab_layout() == crate::layout_state::TabLayout::Vertical
++        && matches!(s.settings.sidebar_organize.effective(), crate::settings::Organize::List | crate::settings::Organize::Projects)
++}
++
++fn folder_basename(path: &str) -> String {
++    let trimmed = path.trim_end_matches(['/', '\\']);
++    trimmed.rsplit(['/', '\\']).next().filter(|s| !s.is_empty()).unwrap_or(path).to_owned()
++}
++
++#[derive(Clone)]
++pub(crate) struct ChatRow {
++    pub uid: String,
++    pub id: String,
++    pub server: opencode_kit::servers::ServerKey,
++    pub title: String,
++    pub draft: bool,
++    pub pinned: Option<PinColor>,
++    pub folder: Option<String>,
++}
++
++#[derive(Clone)]
++pub(crate) struct FolderGroup {
++    /// The folder path; `None` is the General group.
++    pub path: Option<String>,
++    pub name: String,
++    pub rows: Vec<ChatRow>,
++    pub collapsed: bool,
++    pub unread: bool,
++    pub attention: bool,
++}
++
++pub(crate) struct Model {
++    pub pinned: Vec<ChatRow>,
++    pub folders: Vec<FolderGroup>,
++}
++
++fn tab_title_of(s: &App, tab: &Tab, org: &ChatOrg) -> String {
++    if tab.is_draft() {
++        return t!("command.session.new").into();
++    }
++    if let Some(title) = org.custom_titles.get(&tab.id).filter(|t| !t.trim().is_empty()) {
++        return title.clone();
++    }
++    if let Some(info) = s.session(&tab.id) {
++        let title = tab_title(&info.title);
++        if !title.is_empty() {
++            return title;
++        }
++    }
++    if !tab.title.is_empty() {
++        return tab_title(&tab.title);
++    }
++    tab_title("")
++}
++
++fn folder_of(s: &App, org: &ChatOrg, tab: &Tab) -> Option<String> {
++    if tab.is_draft() {
++        return s.project_at(&tab.directory).map(|p| p.directory.clone());
++    }
++    if let Some(path) = org.folder_overrides.get(&tab.id).filter(|p| !p.is_empty()) {
++        return Some(path.clone());
++    }
++    if let Some(info) = s.session(&tab.id)
++        && let Some(project) = s.project_for_session(info)
++    {
++        return Some(project.directory.clone());
++    }
++    s.project_at(&tab.directory).map(|p| p.directory.clone())
++}
++
++fn attention_of(s: &App, tab: &Tab) -> bool {
++    if tab.is_draft() {
++        return false;
++    }
++    s.tab_status_of(tab) == Some(TabStatus::Attention)
++}
++
++fn unread_of(s: &App, tab: &Tab) -> bool {
++    if tab.is_draft() {
++        return false;
++    }
++    matches!(s.tab_status_of(tab), Some(TabStatus::Unread | TabStatus::Failed))
++}
++
++fn build_model(s: &App, org: &ChatOrg) -> Model {
++    let tabs: Vec<Tab> = rune::Tracked::untracked(&s.tabs).iter().filter(|t| s.tab_in_strip(t)).cloned().collect();
++    let mut pinned = Vec::new();
++    for entry in &org.pinned {
++        let Some(tab) = tabs.iter().find(|t| !t.is_draft() && t.id == entry.id) else { continue };
++        pinned.push(ChatRow {
++            uid: tab.uid(),
++            id: tab.id.clone(),
++            server: tab.server.clone(),
++            title: tab_title_of(s, tab, org),
++            draft: false,
++            pinned: Some(entry.color),
++            folder: folder_of(s, org, tab),
++        });
++    }
++    let pinned_ids: HashSet<&str> = org.pinned.iter().map(|p| p.id.as_str()).collect();
++    let mut groups: Vec<(Option<String>, Vec<ChatRow>)> = Vec::new();
++    for tab in &tabs {
++        if !tab.is_draft() && pinned_ids.contains(tab.id.as_str()) {
++            continue;
++        }
++        let folder = folder_of(s, org, tab);
++        let row = ChatRow {
++            uid: tab.uid(),
++            id: tab.id.clone(),
++            server: tab.server.clone(),
++            title: tab_title_of(s, tab, org),
++            draft: tab.is_draft(),
++            pinned: None,
++            folder: folder.clone(),
++        };
++        match groups.iter_mut().find(|(key, _)| *key == folder) {
++            Some((_, rows)) => rows.push(row),
++            None => groups.push((folder, vec![row])),
++        }
++    }
++    let mut by_path: Vec<(Option<String>, Vec<ChatRow>)> = Vec::new();
++    let mut general: Option<Vec<ChatRow>> = None;
++    for (folder, mut rows) in groups {
++        let Some(path) = folder.clone() else {
++            general = Some(rows);
++            continue;
++        };
++        let mut drafts: Vec<ChatRow> = Vec::new();
++        let mut sessions: Vec<ChatRow> = Vec::new();
++        for row in rows.drain(..) {
++            if row.draft { drafts.push(row); } else { sessions.push(row); }
++        }
++        let mode = org.folder_sort.get(&path).copied().unwrap_or(SortMode::Manual);
++        match mode {
++            SortMode::Manual => {
++                if let Some(order) = org.folder_chat_order.get(&path) {
++                    let pos = |id: &str| order.iter().position(|x| x == id).unwrap_or(usize::MAX);
++                    sessions.sort_by_key(|r| pos(&r.id));
++                }
++            }
++            SortMode::Updated => {
++                sessions.sort_by(|a, b| {
++                    let ua = s.session(&a.id).map_or(0, |i| i.updated);
++                    let ub = s.session(&b.id).map_or(0, |i| i.updated);
++                    ub.cmp(&ua)
++                });
++            }
++            SortMode::Created => {
++                sessions.sort_by(|a, b| {
++                    let ca = s.session(&a.id).map_or(0, |i| i.created);
++                    let cb = s.session(&b.id).map_or(0, |i| i.created);
++                    cb.cmp(&ca)
++                });
++            }
++            SortMode::Attention => {
++                sessions.sort_by_key(|r| {
++                    let attention = s
++                        .tab(&r.uid)
++                        .is_some_and(|t| attention_of(s, t));
++                    !attention
++                });
++            }
++        }
++        let mut ordered = drafts;
++        ordered.extend(sessions);
++        by_path.push((Some(path), ordered));
++    }
++    let mut folders: Vec<FolderGroup> = Vec::new();
++    let project_dirs: Vec<String> = rune::Tracked::untracked(&s.projects).iter().map(|p| p.directory.clone()).collect();
++    for dir in &project_dirs {
++        let Some(pos) = by_path.iter().position(|(path, _)| path.as_deref() == Some(dir.as_str())) else { continue };
++        let (path, rows) = by_path.remove(pos);
++        folders.push(folder_group(s, path, rows, org));
++    }
++    for (path, rows) in by_path {
++        folders.push(folder_group(s, path, rows, org));
++    }
++    if let Some(rows) = general {
++        folders.push(FolderGroup {
++            path: None,
++            name: "General".into(),
++            rows,
++            collapsed: false,
++            unread: false,
++            attention: false,
++        });
++    }
++    Model { pinned, folders }
++}
++
++fn folder_group(s: &App, path: Option<String>, rows: Vec<ChatRow>, org: &ChatOrg) -> FolderGroup {
++    let Some(path) = path else {
++        return FolderGroup { path: None, name: "General".into(), rows, collapsed: false, unread: false, attention: false };
++    };
++    let mut unread = false;
++    let mut attention = false;
++    for row in &rows {
++        if row.draft { continue; }
++        if let Some(tab) = s.tab(&row.uid) {
++            unread |= unread_of(s, tab);
++            attention |= attention_of(s, tab);
++        }
++    }
++    FolderGroup {
++        name: folder_basename(&path),
++        collapsed: org.collapsed_folders.contains(&path),
++        unread,
++        attention,
++        rows,
++        path: Some(path),
++    }
++}
++
++pub(crate) fn visible_uids(s: &App) -> Vec<String> {
++    let org = chat_org::org(s).clone();
++    let model = build_model(s, &org);
++    let mut out = Vec::new();
++    for row in &model.pinned {
++        out.push(row.uid.clone());
++    }
++    for folder in &model.folders {
++        if folder.path.is_some() && folder.collapsed {
++            continue;
++        }
++        for row in &folder.rows {
++            out.push(row.uid.clone());
++        }
++    }
++    out
++}
++
++fn overlay_scroll(p: &Pal, key: &str, viewport: El, content: El) -> El {
++    let viewport = viewport.key(key.to_owned()).scroll(rune::ScrollSpec { stick_bottom: false });
++    viewport
++        .child(col().w_full().child(content))
++        .scroll_bar_styled(opencode_ui::scroller::native_bar(p))
++}
++
++pub(crate) fn open_chats(s: &App, p: &Pal) -> El {
++    let org = chat_org::org(s).clone();
++    let model = build_model(s, &org);
++    let content = open_chats_content(s, p, &org, &model);
++    let scroll = overlay_scroll(p, "open-chats-scroll", col().grow(1.0).shrink().min_h(0.0), content);
++    let open_wrap = col().key("open-tabs-wrap").w_full().grow(1.0).shrink().min_h(0.0).child(scroll);
++    let previous = previous_chats(s, p, &org);
++    col()
++        .key("sidebar-tabs-and-previous")
++        .w_full()
++        .grow(1.0)
++        .shrink()
++        .min_h(0.0)
++        .gap(20.0)
++        .child(open_wrap)
++        .child(previous)
++}
++
++fn remember_rect(s: &App, key: &str) -> Option<[f32; 4]> {
++    let rect = rune::memo::layout(key)?;
++    s.kernel.slots.untracked(&chat_org::CHAT_ORG).rects.borrow_mut().insert(key.to_owned(), rect);
++    Some(rect)
++}
++
++fn open_chats_content(s: &App, p: &Pal, org: &ChatOrg, model: &Model) -> El {
++    remember_rect(s, "open-chats-content");
++    let mut content = col().key("open-chats-content").w_full().gap(2.0).pb(8.0);
++    if !model.pinned.is_empty() {
++        let mut section = col().key("pinned-chats-section").w_full().gap(1.0).pb(10.0);
++        section = section.child(
++            row()
++                .key("pinned-chats-header")
++                .w_full()
++                .h(24.0)
++                .pl(8.0)
++                .center_y()
++                .child(text("Pinned").font(SECTION).color(section_ink())),
++        );
++        for row_info in &model.pinned {
++            section = section.child(chat_row(s, p, org, row_info));
++        }
++        content = content.child(section);
++    }
++    content = content.child(projects_header(s, p));
++    for folder in &model.folders {
++        if folder.path.is_some() {
++            content = content.child(folder_group_el(s, p, org, folder));
++        } else {
++            content = content.child(general_group_el(s, p, org, folder));
++        }
++    }
++    if let Some(drag) = chat_org::drag(s) {
++        content = content.children(drag_overlays(s, p, drag));
++    }
++    content
++}
++
++fn projects_header(s: &App, p: &Pal) -> El {
++    row()
++        .key("projects-header")
++        .w_full()
++        .h(24.0)
++        .pl(8.0)
++        .pr(2.0)
++        .center_y()
++        .child(text("Projects").font(SECTION).color(section_ink()))
++        .child(spacer())
++        .child(
++            row()
++                .key("sidebar-open-folder")
++                .role("button")
++                .label("Open a folder")
++                .help("Open a folder")
++                .size(24.0, 24.0)
++                .center()
++                .radius(5.0)
++                .focus_inset(p)
++                .hover(p.hover)
++                .press(p.pressed)
++                .on_press(|s: &mut App, tx: &mut Tx| {
++                    tx.instant();
++                    if s.live() {
++                        s.open_project_dialog(tx);
++                    }
++                })
++                .child(icon(&ic::PLUS, 14.0).color(p.muted)),
++        )
++}
++
++fn folder_group_el(s: &App, p: &Pal, org: &ChatOrg, folder: &FolderGroup) -> El {
++    let path = folder.path.clone().unwrap_or_default();
++    remember_rect(s, &format!("folder-grp-{path}"));
++    let mut group = col().key(format!("folder-grp-{path}")).w_full().gap(1.0).pb(6.0);
++    group = group.child(folder_header(s, p, org, folder));
++    if !folder.collapsed {
++        for row_info in &folder.rows {
++            group = group.child(chat_row(s, p, org, row_info));
++        }
++    }
++    group
++}
++
++fn folder_header(s: &App, p: &Pal, org: &ChatOrg, folder: &FolderGroup) -> El {
++    let path = folder.path.clone().unwrap_or_default();
++    let name = folder.name.clone();
++    let expanded = !folder.collapsed;
++    let toggle_path = path.clone();
++    let toggle = row()
++        .key(format!("folder-toggle-{path}"))
++        .role("button")
++        .label(format!("{name} folder"))
++        .expanded(expanded)
++        .grow(1.0)
++        .shrink()
++        .min_w(0.0)
++        .h(30.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            tx.instant();
++            let path = toggle_path.clone();
++            chat_org::update(s, |o| {
++                if !o.collapsed_folders.remove(&path) {
++                    o.collapsed_folders.insert(path.clone());
++                }
++            });
++        })
++        .child(row().key("lead").size(16.0, 16.0).center().child(icon(&ic::FOLDER, 16.0).color(p.muted)))
++        .child(
++            row()
++                .gap(5.0)
++                .center_y()
++                .child(text(name.clone()).font(FOLDER_NAME).color(p.text).truncate())
++                .child(icon(&CHEVRON_RIGHT, 12.0).color(p.muted).icon_rotation(if expanded { std::f32::consts::FRAC_PI_2 } else { 0.0 })),
++        );
++    let buttons = row()
++        .key("buttons")
++        .size(50.0, 24.0)
++        .gap(2.0)
++        .child(folder_sort_button(s, p, &path, &name))
++        .child(folder_new_button(p, &path, &name));
++    let end = if folder.collapsed {
++        el()
++            .key("end")
++            .size(50.0, 24.0)
++            .child(folder_count(p, folder).absolute(0.0, 0.0))
++            .child(buttons.group_opacity(0.0, 1.0).absolute(0.0, 0.0))
++    } else {
++        buttons
++    };
++    let _ = org;
++    row()
++        .key(format!("folder-hdr-{path}"))
++        .w_full()
++        .h(30.0)
++        .pl(8.0)
++        .pr(2.0)
++        .gap(4.0)
++        .center_y()
++        .radius(6.0)
++        .hover_group()
++        .child(toggle)
++        .child(end)
++}
++
++fn folder_count(p: &Pal, folder: &FolderGroup) -> El {
++    let mut count = row()
++        .key("count")
++        .size(50.0, 24.0)
++        .pr(6.0)
++        .gap(7.0)
++        .justify_end()
++        .center_y()
++        .group_opacity(1.0, 0.0);
++    if folder.unread || folder.attention {
++        let fill = if folder.unread { p.text } else { p.warning };
++        count = count.child(el().size(7.0, 7.0).radius(3.5).fill(fill));
++    }
++    count.child(text(folder.rows.len().to_string()).font(SECTION).color(section_ink()))
++}
++
++fn folder_sort_button(s: &App, p: &Pal, path: &str, name: &str) -> El {
++    let key = format!("folder-sort-{path}");
++    let label = format!("Sort {name}");
++    let path_owned = path.to_owned();
++    let open = s.popup.open_at(&key);
++    row()
++        .key(key)
++        .role("button")
++        .label(label.clone())
++        .help(label)
++        .expanded(open)
++        .size(24.0, 24.0)
++        .center()
++        .radius(5.0)
++        .focus_inset(p)
++        .fill(if open { p.row_active } else { Color::TRANSPARENT })
++        .hover(if open { Color::TRANSPARENT } else { p.hover })
++        .press(if open { Color::TRANSPARENT } else { p.pressed })
++        .on_press(move |s: &mut App, tx: &mut Tx| open_sort_menu(s, path_owned.clone(), tx))
++        .child(icon(&OOB_SORT, 14.0).color(p.muted))
++}
++
++fn folder_new_button(p: &Pal, path: &str, name: &str) -> El {
++    let key = format!("folder-new-{path}");
++    let label = format!("New chat in {name}");
++    let path_owned = path.to_owned();
++    row()
++        .key(key)
++        .role("button")
++        .label(label.clone())
++        .help(label)
++        .size(24.0, 24.0)
++        .center()
++        .radius(5.0)
++        .focus_inset(p)
++        .hover(p.hover)
++        .press(p.pressed)
++        .on_press(move |s: &mut App, tx: &mut Tx| {
++            tx.instant();
++            s.new_session_in(&path_owned, tx);
++        })
++        .child(icon(&ic::PLUS, 14.0).color(p.muted))
++}
++
++fn general_group_el(s: &App, p: &Pal, org: &ChatOrg, folder: &FolderGroup) -> El {
++    let mut group = col().key("open-chats-general").w_full().gap(1.0).pb(6.0);
++    group = group.child(
++        row()
++            .key("general-hdr")
++            .w_full()
++            .h(30.0)
++            .pl(8.0)
++            .pr(2.0)
++            .gap(8.0)
++            .center_y()
++            .child(row().key("lead").size(16.0, 16.0).center().child(icon(&ic::FOLDER, 16.0).color(p.muted)))
++            .child(text("General").font(FOLDER_NAME).color(p.text)),
++    );
++    for row_info in &folder.rows {
++        group = group.child(chat_row(s, p, org, row_info));
++    }
++    group
++}
++
++fn chat_row(s: &App, p: &Pal, _org: &ChatOrg, row_info: &ChatRow) -> El {
++    let uid = row_info.uid.clone();
++    remember_rect(s, &format!("open-chat-{uid}"));
++    let id = row_info.id.clone();
++    let title = row_info.title.clone();
++    let draft = row_info.draft;
++    let pinned = row_info.pinned;
++    let active = s.current_tab().as_deref() == Some(uid.as_str());
++    let status = if draft { None } else { s.tab(&uid).and_then(|t| s.tab_status_of(t)) };
++    let strong = matches!(status, Some(TabStatus::Attention | TabStatus::Unread | TabStatus::Failed));
++    let ink = if active || strong { p.text } else { p.muted };
++    let font = if strong { CHAT_STRONG } else { CHAT };
++    let help = match (pinned, row_info.folder.as_deref()) {
++        (Some(_), Some(folder)) => format!("{title}\n{}", folder_basename(folder)),
++        _ => title.clone(),
++    };
++    let lead_child = if draft {
++        Some(icon(&ic::PENCIL_LINE, 13.0).color(p.text))
++    } else if let Some(color) = pinned {
++        Some(icon(&OLLIE_PIN, 13.0).color(pin_ink(color)))
++    } else {
++        match status {
++            Some(TabStatus::Busy) => Some(activity_ring(p).key(format!("busy-{uid}"))),
++            Some(TabStatus::Attention) => Some(el().size(7.0, 7.0).radius(3.5).fill(p.warning)),
++            Some(TabStatus::Unread | TabStatus::Failed) => Some(el().size(7.0, 7.0).radius(3.5).fill(p.text)),
++            _ => None,
++        }
++    };
++    let lead = row().key("lead").size(16.0, 16.0).center();
++    let lead = match lead_child {
++        Some(child) => lead.child(child),
++        None => lead,
++    };
++    let name = el()
++        .key("name")
++        .grow(1.0)
++        .shrink()
++        .min_w(0.0)
++        .h(30.0)
++        .child(
++            row()
++                .key("rest")
++                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
++                .pr(4.0)
++                .center_y()
++                .group_opacity(1.0, 0.0)
++                .child(text(title.clone()).font(font).color(ink).group_color(p.text).truncate()),
++        )
++        .child(
++            row()
++                .key("short")
++                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
++                .pr(24.0)
++                .center_y()
++                .group_opacity(0.0, 1.0)
++                .child(text(title.clone()).font(font).color(ink).group_color(p.text).truncate()),
++        );
++    let close_uid = uid.clone();
++    let close = row()
++        .key(format!("open-chat-close-{uid}"))
++        .role("button")
++        .label("Close tab")
++        .pin(None, Some(5.0), Some(4.0), None)
++        .size(20.0, 20.0)
++        .center()
++        .radius(4.0)
++        .focus_inset(p)
++        .hover(p.hover)
++        .press(p.pressed)
++        .group_opacity(0.0, 1.0)
++        .on_press(move |s: &mut App, tx: &mut Tx| s.close_tab(&close_uid, tx))
++        .child(icon(&ic::CLOSE, 12.0).color(p.muted));
++    let press_uid = uid.clone();
++    let menu_row = row_info.clone();
++    let mut el_row = row()
++        .key(format!("open-chat-{uid}"))
++        .role("button")
++        .label(title)
++        .help(help)
++        .w_full()
++        .h(30.0)
++        .pl(8.0)
++        .pr(4.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover_group()
++        .fill(if active { p.layer2 } else { Color::TRANSPARENT })
++        .on_press(move |s: &mut App, tx: &mut Tx| s.select_tab(&press_uid, tx))
++        .on_secondary_press(move |s: &mut App, press: rune::PointerPress, tx: &mut Tx| open_chat_menu(s, &menu_row, press, tx))
++        .child(lead)
++        .child(name)
++        .child(close);
++    if !draft && pinned.is_none() {
++        let drag_uid = uid.clone();
++        let drag_id = id.clone();
++        el_row = el_row.on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| row_drag(s, &drag_uid, &drag_id, d, tx));
++    }
++    el_row
++}
++
++fn drag_overlays(s: &App, p: &Pal, drag: &DragState) -> Vec<El> {
++    let rects = s.kernel.slots.untracked(&chat_org::CHAT_ORG).rects.borrow();
++    let origin = rects.get("open-chats-content").map(|r| [r[0], r[1]]).unwrap_or([0.0, 0.0]);
++    let target_rect = drag.target.as_ref().and_then(|t| rects.get(&t.group_key).copied());
++    drop(rects);
++    let mut out = Vec::new();
++    if let Some(target) = &drag.target
++        && let Some(rect) = target_rect
++    {
++        out.push(
++            el()
++                .key("chat-org-drop-folder-ring")
++                .absolute(rect[0] - origin[0] - 2.0, rect[1] - origin[1] - 2.0)
++                .size(rect[2] + 4.0, rect[3] + 4.0)
++                .radius(8.0)
++                .box_shadow(Pal::ring_in(p.accent))
++                .a11y_hidden(),
++        );
++        out.push(
++            el()
++                .key("chat-org-drop-line")
++                .absolute(0.0, target.line_y - origin[1])
++                .w_full()
++                .h(2.0)
++                .radius(1.0)
++                .fill(p.accent)
++                .a11y_hidden(),
++        );
++    }
++    out.push(
++        el()
++            .key("chat-org-drag-ghost")
++            .absolute(drag.pointer[0] - origin[0] + 12.0, drag.pointer[1] - origin[1] + 12.0)
++            .h(24.0)
++            .px(8.0)
++            .gap(6.0)
++            .center_y()
++            .radius(6.0)
++            .fill(p.layer1)
++            .box_shadow(Pal::ring_in(p.border_muted))
++            .a11y_hidden()
++            .child(text("Chat").font(PREV).color(p.text)),
++    );
++    let _ = s;
++    out
++}
++
++fn row_drag(s: &mut App, uid: &str, id: &str, d: &mut Drag, tx: &mut Tx) {
++    match d.phase {
++        Phase::Down => {}
++        Phase::Move => {
++            let pointer = d.window_point();
++            let org = s.kernel.slots.untracked(&chat_org::CHAT_ORG).org.clone();
++            let model = build_model(s, &org);
++            let target = {
++                let st = s.kernel.slots.untracked(&chat_org::CHAT_ORG);
++                let rects = st.rects.borrow();
++                drop_target(&model, pointer, id, &rects)
++            };
++            chat_org::set_drag(s, Some(DragState { uid: uid.to_owned(), id: id.to_owned(), pointer, target }));
++            tx.instant();
++        }
++        Phase::Up => {
++            let state = s.kernel.slots.untracked(&chat_org::CHAT_ORG).drag.clone();
++            chat_org::set_drag(s, None);
++            if !d.cancelled()
++                && let Some(state) = state
++                && let Some(target) = state.target
++                && let Some(folder) = target.folder
++            {
++                commit_drop(s, &state.id, &folder, target.index);
++            }
++            tx.instant();
++        }
++    }
++}
++
++fn drop_target(model: &Model, pointer: [f32; 2], moved_id: &str, rects: &HashMap<String, [f32; 4]>) -> Option<DragTarget> {
++    for folder in &model.folders {
++        let Some(path) = folder.path.as_ref() else { continue };
++        let group_key = format!("folder-grp-{path}");
++        let Some(rect) = rects.get(&group_key).copied() else { continue };
++        let (x, y, w, h) = (rect[0], rect[1], rect[2], rect[3]);
++        if pointer[0] < x || pointer[0] > x + w || pointer[1] < y || pointer[1] > y + h {
++            continue;
++        }
++        let mut index = 0usize;
++        let mut line_y = y + 31.0;
++        if !folder.collapsed {
++            let rows: Vec<&ChatRow> = folder.rows.iter().filter(|r| !r.draft && r.id != moved_id).collect();
++            for (i, row) in rows.iter().enumerate() {
++                let Some(rr) = rects.get(&format!("open-chat-{}", row.uid)).copied() else { continue };
++                if pointer[1] >= rr[1] + rr[3] * 0.5 {
++                    index = i + 1;
++                    line_y = rr[1] + rr[3];
++                } else {
++                    line_y = rr[1] - 1.0;
++                    break;
++                }
++            }
++        }
++        return Some(DragTarget { group_key, folder: Some(path.clone()), index, line_y });
++    }
++    None
++}
++
++fn commit_drop(s: &mut App, id: &str, folder: &str, index: usize) {
++    let org = s.kernel.slots.untracked(&chat_org::CHAT_ORG).org.clone();
++    let model = build_model(s, &org);
++    let Some(group) = model.folders.iter().find(|f| f.path.as_deref() == Some(folder)) else { return };
++    let order: Vec<String> = group.rows.iter().filter(|r| !r.draft && r.id != id).map(|r| r.id.clone()).collect();
++    let from = s.tab(id).and_then(|t| folder_of(s, &org, t));
++    let idx = index.min(order.len());
++    chat_org::update(s, |o| {
++        if from.as_deref() != Some(folder) {
++            o.folder_overrides.insert(id.to_owned(), folder.to_owned());
++        }
++        let mut list = order.clone();
++        list.insert(idx, id.to_owned());
++        o.folder_chat_order.insert(folder.to_owned(), list);
++        o.folder_sort.insert(folder.to_owned(), SortMode::Manual);
++    });
++}
++
++fn open_chat_menu(s: &mut App, row: &ChatRow, press: rune::PointerPress, tx: &mut Tx) {
++    let org = chat_org::org(s).clone();
++    let pinned = org.pinned.iter().find(|p| p.id == row.id).cloned();
++    let current = pinned.as_ref().map(|p| p.color);
++    let mut color_menu = Menu::new("Pin with color");
++    for color in PinColor::ALL {
++        let fill = pin_ink(color);
++        color_menu = color_menu.item(
++            Item::new(format!("pin-color:{}", color.name()), color.label())
++                .swatch([fill, Color::TRANSPARENT], [fill, Color::TRANSPARENT])
++                .radio(current == Some(color)),
++        );
++    }
++    let sub_title = if pinned.is_some() { "Change pin color" } else { "Pin with color" };
++    let mut menu = Menu::new("Chat options")
++        .width(196.0)
++        .item(Item::new("rename", "Rename\u{2026}").enabled(!row.draft))
++        .submenu("pin-color-sub", sub_title, color_menu);
++    if pinned.is_some() {
++        menu = menu.item(Item::new("unpin", "Unpin"));
++    }
++    if org.folder_overrides.contains_key(&row.id) {
++        menu = menu.item(Item::new("reset-folder", "Reset folder"));
++    }
++    menu = menu
++        .separator()
++        .item(Item::new("close-tab", "Close tab"))
++        .item(Item::new("close-others", "Close other tabs"))
++        .separator()
++        .item(Item::new("delete-chat", "Delete chat").danger(true));
++    let row = row.clone();
++    popup::open(s, menu, press, tx, move |s: &mut App, picked, tx| {
++        tx.instant();
++        let Some(id) = picked else { return };
++        match id {
++            "rename" => {
++                if !row.draft {
++                    crate::session_menu::rename_dialog::open(s, &Target::on(&row.server, &row.id, Spot::Row));
++                }
++            }
++            "unpin" => {
++                let sid = row.id.clone();
++                chat_org::update(s, |o| o.pinned.retain(|p| p.id != sid));
++            }
++            "reset-folder" => {
++                let sid = row.id.clone();
++                chat_org::update(s, |o| {
++                    o.folder_overrides.remove(&sid);
++                });
++            }
++            "close-tab" => s.close_tab(&row.uid, tx),
++            "close-others" => {
++                let others: Vec<String> = s.tabs.iter().filter(|t| t.uid() != row.uid).map(Tab::uid).collect();
++                s.close_tabs_bulk(&others, tx);
++            }
++            "delete-chat" => {
++                if row.draft {
++                    s.close_tab(&row.uid, tx);
++                } else {
++                    s.ask_delete_on(&row.server, &row.id);
++                }
++            }
++            _ => {
++                if let Some(color_name) = id.strip_prefix("pin-color:") {
++                    let color = PinColor::parse(Some(color_name));
++                    let sid = row.id.clone();
++                    chat_org::update(s, |o| {
++                        if let Some(p) = o.pinned.iter_mut().find(|p| p.id == sid) {
++                            p.color = color;
++                        } else {
++                            o.pinned.push(PinnedChat { id: sid.clone(), color });
++                        }
++                    });
++                }
++            }
++        }
++    });
++}
++
++fn open_sort_menu(s: &mut App, path: String, tx: &mut Tx) {
++    let org = chat_org::org(s).clone();
++    let current = org.folder_sort.get(&path).copied().unwrap_or(SortMode::Manual);
++    let mut menu = Menu::new("Sort by").width(188.0).align(rune::Align::End);
++    for (mode, label) in [
++        (SortMode::Updated, "Last used"),
++        (SortMode::Created, "Newest first"),
++        (SortMode::Attention, "Needs you first"),
++        (SortMode::Manual, "My own order"),
++    ] {
++        menu = menu.item(Item::new(mode.name(), label).checked(current == mode));
++    }
++    menu = menu
++        .separator()
++        .item(Item::new("read", "Mark all as read"))
++        .item(Item::new("every", "Sort every folder this way"));
++    let anchor = format!("folder-sort-{path}");
++    let path_owned = path.clone();
++    popup::open_drawn(s, menu, anchor, tx, move |s: &mut App, picked, tx| {
++        tx.instant();
++        let Some(id) = picked else { return };
++        match id {
++            "updated" | "created" | "attention" | "manual" => {
++                let mode = SortMode::parse(Some(id));
++                let path = path_owned.clone();
++                chat_org::update(s, |o| {
++                    o.folder_sort.insert(path, mode);
++                });
++            }
++            "read" => mark_folder_read(s, &path_owned),
++            "every" => {
++                let path = path_owned.clone();
++                let mode = chat_org::org(s).folder_sort.get(&path).copied().unwrap_or(SortMode::Manual);
++                let dirs: Vec<String> = s.projects.iter().map(|p| p.directory.clone()).collect();
++                chat_org::update(s, |o| {
++                    for dir in &dirs {
++                        o.folder_sort.insert(dir.clone(), mode);
++                    }
++                    let keys: Vec<String> = o.folder_sort.keys().cloned().collect();
++                    for key in keys {
++                        o.folder_sort.insert(key, mode);
++                    }
++                });
++            }
++            _ => {}
++        }
++    });
++}
++
++fn mark_folder_read(s: &mut App, path: &str) {
++    let org = chat_org::org(s).clone();
++    let targets: Vec<(String, opencode_kit::servers::ServerKey)> = s
++        .tabs
++        .iter()
++        .filter(|t| !t.is_draft() && folder_of(s, &org, t).as_deref() == Some(path))
++        .map(|t| (t.id.clone(), t.server.clone()))
++        .collect();
++    for (id, server) in targets {
++        let unread = matches!(s.tab_status(&id), Some(TabStatus::Unread | TabStatus::Failed))
++            || s.session(&id).is_some_and(|i| i.unread());
++        if unread {
++            let _ = crate::servers::runtime::with_server(s, &server, |s| crate::session_menu::unread::read(s, &id));
++        }
++    }
++}
++
++struct PrevRow {
++    id: String,
++    title: String,
++    updated: i64,
++    folder: Option<String>,
++}
++
++fn previous_rows(s: &App, org: &ChatOrg) -> Vec<PrevRow> {
++    let open_ids: HashSet<&str> = rune::Tracked::untracked(&s.tabs)
++        .iter()
++        .filter(|t| !t.is_draft())
++        .map(|t| t.id.as_str())
++        .collect();
++    let pinned_ids: HashSet<&str> = org.pinned.iter().map(|p| p.id.as_str()).collect();
++    let mut sessions: Vec<&SessionInfo> = rune::Tracked::untracked(&s.sessions)
++        .iter()
++        .filter(|i| {
++            i.parent.is_none()
++                && !i.is_archived()
++                && !open_ids.contains(i.id.as_str())
++                && !pinned_ids.contains(i.id.as_str())
++        })
++        .collect();
++    sessions.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| b.created.cmp(&a.created)).then_with(|| a.id.cmp(&b.id)));
++    sessions.truncate(200);
++    sessions
++        .into_iter()
++        .map(|info| {
++            let title = org
++                .custom_titles
++                .get(info.id.as_str())
++                .filter(|t| !t.trim().is_empty())
++                .cloned()
++                .unwrap_or_else(|| tab_title(&info.title));
++            let folder = s.project_for_session(info).map(|p| folder_basename(&p.directory));
++            PrevRow { id: info.id.to_string(), title, updated: info.updated, folder }
++        })
++        .collect()
++}
++
++fn bucket_of(now_ms: i64, updated: i64) -> usize {
++    let diff = now_ms.saturating_sub(updated);
++    if diff < DAY_MS {
++        0
++    } else if diff < 2 * DAY_MS {
++        1
++    } else if diff < 7 * DAY_MS {
++        2
++    } else {
++        3
++    }
++}
++
++fn bucket_key(bucket: usize) -> &'static str {
++    match bucket {
++        0 => "today",
++        1 => "yesterday",
++        2 => "week",
++        _ => "older",
++    }
++}
++
++fn bucket_label(bucket: usize) -> &'static str {
++    match bucket {
++        0 => "Today",
++        1 => "Yesterday",
++        2 => "Last week",
++        _ => "Older",
++    }
++}
++
++fn age_label(now_ms: i64, updated: i64) -> String {
++    let days = ((now_ms.saturating_sub(updated).saturating_sub(1)).max(0)) / DAY_MS;
++    format!("{days}d")
++}
++
++fn previous_chats(s: &App, p: &Pal, org: &ChatOrg) -> El {
++    let rows = previous_rows(s, org);
++    let count = rows.len();
++    let open = org.previous_open;
++    let now_ms = *s.now_ms;
++    let header = row()
++        .key("previous-chats-header")
++        .role("button")
++        .label("Previous chats")
++        .expanded(open)
++        .w_full()
++        .h(30.0)
++        .px(8.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover_group()
++        .hover(p.hover)
++        .press(p.pressed)
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            tx.instant();
++            chat_org::update(s, |o| o.previous_open = !o.previous_open);
++        })
++        .child(
++            row()
++                .key("lead")
++                .size(16.0, 16.0)
++                .center()
++                .child(icon(&CLOCK, 16.0).color(if open { p.text } else { p.muted }).group_color(p.text)),
++        )
++        .child(
++            text("Previous chats")
++                .font(PREV)
++                .color(if open { p.text } else { p.muted })
++                .group_color(p.text)
++                .shrink()
++                .truncate(),
++        )
++        .child(
++            icon(&CHEVRON_RIGHT, 12.0)
++                .color(p.muted)
++                .icon_rotation(if open { std::f32::consts::FRAC_PI_2 } else { 0.0 }),
++        )
++        .child(spacer())
++        .child(text(count.to_string()).font(SECTION).color(section_ink()));
++    let mut section = col().key("previous-chats-section").w_full().child(header);
++    if open {
++        let mut list = col().key("previous-chats-list").w_full().gap(1.0).pb(6.0);
++        for bucket in 0..4usize {
++            let members: Vec<&PrevRow> = rows.iter().filter(|r| bucket_of(now_ms, r.updated) == bucket).collect();
++            if members.is_empty() {
++                continue;
++            }
++            list = list.child(
++                row()
++                    .key(format!("previous-day-{}", bucket_key(bucket)))
++                    .w_full()
++                    .h(24.0)
++                    .pl(32.0)
++                    .center_y()
++                    .child(text(bucket_label(bucket)).font(SECTION).color(section_ink())),
++            );
++            for r in members {
++                list = list.child(prev_row(s, p, r, now_ms));
++            }
++        }
++        list = list.child(see_all_button(p));
++        let scroll = overlay_scroll(p, "previous-chats-scroll", col().w_full().h(160.0).shrink().min_h(0.0), list);
++        section = section.child(scroll);
++    }
++    section
++}
++
++fn prev_row(s: &App, p: &Pal, r: &PrevRow, now_ms: i64) -> El {
++    let title = r.title.clone();
++    let help = match &r.folder {
++        Some(folder) => format!("{title}\n{folder}"),
++        None => title.clone(),
++    };
++    let open_id = r.id.clone();
++    row()
++        .key(format!("prev-chat-{}", r.id))
++        .role("button")
++        .label(title.clone())
++        .help(help)
++        .w_full()
++        .h(30.0)
++        .px(8.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover_group()
++        .hover(p.hover)
++        .press(p.pressed)
++        .on_press(move |s: &mut App, tx: &mut Tx| s.open(&open_id, tx))
++        .child(row().key("lead").size(16.0, 16.0).center())
++        .child(text(title).font(PREV).color(p.muted).group_color(p.text).grow(1.0).shrink().min_w(0.0).truncate())
++        .child(text(age_label(now_ms, r.updated)).font(SECTION).color(section_ink()).shrink())
++}
++
++fn see_all_button(p: &Pal) -> El {
++    row()
++        .key("previous-see-all")
++        .role("button")
++        .label("See all in Home")
++        .w_full()
++        .h(30.0)
++        .pl(32.0)
++        .pr(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover(p.hover)
++        .press(p.pressed)
++        .on_press(|s: &mut App, tx: &mut Tx| {
++            if *s.route != Route::Home || s.settings_open() {
++                s.go_home(tx);
++            } else {
++                tx.instant();
++            }
++        })
++        .child(text("See all in Home").font(PREV).color(section_ink()))
++}
+diff --git a/apps/desktop/src/shell/view/sidebar/footer.rs b/apps/desktop/src/shell/view/sidebar/footer.rs
+new file mode 100644
+index 0000000..47002c5
+--- /dev/null
++++ b/apps/desktop/src/shell/view/sidebar/footer.rs
+@@ -0,0 +1,66 @@
++//! The host-drawn sidebar footer: two dividers, the Discord and ojailbreaks brand rows, and the
++//! `sidebar-footer` plugin slot (the Accounts trigger and settings button).
++
++use super::chats::CHEVRON_RIGHT;
++use super::*;
++
++static DISCORD: Icon = Icon {
++    name: "oob-discord",
++    view: 24.0,
++    body: r#"<path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/>"#,
++};
++
++static RING: Icon = Icon {
++    name: "oob-ring",
++    view: 16.0,
++    body: r#"<circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="2.6"/>"#,
++};
++
++const BRAND: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
++
++pub(crate) fn footer(s: &App, p: &Pal) -> El {
++    let mut el_col = col()
++        .key("plugin-sidebar-footer")
++        .w_full()
++        .pt(6.0)
++        .gap(6.0)
++        .child(rune::hairline(p.border_muted).w_full())
++        .child(
++            col()
++                .key("sidebar-brand-links")
++                .w_full()
++                .gap(1.0)
++                .child(brand_button(p, "sidebar-discord-btn", "Discord", &DISCORD, "https://discord.gg/ojailbreaks"))
++                .child(brand_button(p, "sidebar-website-btn", "ojailbreaks", &RING, "https://ojailbreaks.com")),
++        )
++        .child(rune::hairline(p.border_muted).w_full());
++    for slot in crate::plugin_host::sidebar_footer_slots(s, p) {
++        el_col = el_col.child(slot);
++    }
++    el_col
++}
++
++fn brand_button(p: &Pal, key: &str, label: &str, glyph: &'static Icon, url: &str) -> El {
++    let url = url.to_owned();
++    row()
++        .key(key)
++        .role("button")
++        .label(label)
++        .w_full()
++        .h(28.0)
++        .px(8.0)
++        .gap(8.0)
++        .center_y()
++        .radius(6.0)
++        .focus_inset(p)
++        .hover_group()
++        .hover(p.hover)
++        .press(p.pressed)
++        .on_press(move |_s: &mut App, tx: &mut Tx| {
++            crate::open_in::open_external(tx, &url);
++        })
++        .child(icon(glyph, 16.0).color(p.muted).group_color(p.text))
++        .child(text(label).font(BRAND).color(p.muted).group_color(p.text).shrink())
++        .child(spacer())
++        .child(icon(&CHEVRON_RIGHT, 12.0).color(p.muted).group_opacity(0.0, 1.0))
++}
 diff --git a/apps/desktop/src/shell/view/titlebar.rs b/apps/desktop/src/shell/view/titlebar.rs
 index 8e6f7f5..53c50aa 100644
 --- a/apps/desktop/src/shell/view/titlebar.rs
@@ -20882,6 +22640,66 @@ index 4ac77f1..9dacca8 100644
  
  /// A write's outcome, for [`write_trouble`]: `error` is the failure's words, `full` when it says
  /// the disk is full.
+diff --git a/crates/opencode-ui/src/popover/mod.rs b/crates/opencode-ui/src/popover/mod.rs
+index 53b118d..f5cbfef 100644
+--- a/crates/opencode-ui/src/popover/mod.rs
++++ b/crates/opencode-ui/src/popover/mod.rs
+@@ -49,11 +49,13 @@ pub struct Look {
+     pub gap: f32,
+     /// Above a group's title, below the group before it.
+     pub head: f32,
++    /// The surface's own corners (the fork's menus are 8 pt over a 4 pt inset and 6 pt rows).
++    pub radius: f32,
+ }
+ 
+-/// Desktop's `menu-v2`: a 2 pt inset, 6 pt corners, 28 pt rows with 4 pt corners, 12 pt before
+-/// the label and the check at the end.
+-pub const MENU: Look = Look { inset: 2.0, row_radius: 4.0, row_h: 28.0, row_gap: 0.0, pad_l: 12.0, pad_r: 6.0, gap: 8.0, head: 16.0 };
++/// The fork's menus: a 4 pt inset, 8 pt surface corners, 28 pt rows 1 pt apart with 6 pt row
++/// corners, 10 pt before the label and the check at the end.
++pub const MENU: Look = Look { inset: 4.0, row_radius: 6.0, row_h: 28.0, row_gap: 1.0, pad_l: 10.0, pad_r: 6.0, gap: 8.0, head: 16.0, radius: 8.0 };
+ 
+ /// Touch row height for compact [`MENU`] popovers (`40 pt` under `touch_controls()`).
+ pub const TOUCH_MENU_ROW_H: f32 = 40.0;
+@@ -61,7 +63,7 @@ pub const TOUCH_MENU_ROW_H: f32 = 40.0;
+ /// Desktop's model dialog (`select-dialog.css`, #64216): a 6 pt inset, 32 pt rows 2 pt apart
+ /// with 6 pt corners, 8 pt before a row's check slot and 3 after its end, and a group's title
+ /// 16 pt below what's above it.
+-pub const LIST: Look = Look { inset: 6.0, row_radius: 6.0, row_h: 32.0, row_gap: 2.0, pad_l: 8.0, pad_r: 3.0, gap: 6.0, head: 16.0 };
++pub const LIST: Look = Look { inset: 6.0, row_radius: 6.0, row_h: 32.0, row_gap: 2.0, pad_l: 8.0, pad_r: 3.0, gap: 6.0, head: 16.0, radius: 12.0 };
+ 
+ /// The search row's height: the field keeps Desktop's 28 pt.
+ pub const SEARCH_H: f32 = 28.0;
+@@ -81,9 +83,9 @@ impl Look {
+         self.pad_l
+     }
+ 
+-    /// The surface's corners: concentric with a row's highlight.
++    /// The surface's corners.
+     pub fn radius(&self) -> f32 {
+-        self.inset + self.row_radius
++        self.radius
+     }
+ 
+     /// Touch-aware row height: expands compact `MENU`-height (`<= 28 pt`) rows to
+diff --git a/crates/opencode-ui/src/popup/mod.rs b/crates/opencode-ui/src/popup/mod.rs
+index 8af1909..5934e3e 100644
+--- a/crates/opencode-ui/src/popup/mod.rs
++++ b/crates/opencode-ui/src/popup/mod.rs
+@@ -49,11 +49,11 @@ pub(super) fn menu_max_h(rows: f32) -> f32 {
+ pub(super) const MIN_W: f32 = 160.0;
+ 
+ /// The location card's rows (`session-identity-header.css`): 2 apart, 8 in on both sides.
+-pub(super) const CARD: popover::Look = popover::Look { row_gap: 2.0, pad_l: 8.0, pad_r: 8.0, ..MENU };
++pub(super) const CARD: popover::Look = popover::Look { row_gap: 2.0, pad_l: 8.0, pad_r: 8.0, radius: 8.0, ..MENU };
+ 
+ /// A select's list (`select.css`): 4 in around its rows and 2 between them, at most 12rem tall
+ /// (its rows scroll past that) and at least 160 wide.
+-pub(super) const SELECT: popover::Look = popover::Look { inset: 4.0, row_gap: 2.0, ..MENU };
++pub(super) const SELECT: popover::Look = popover::Look { inset: 4.0, row_gap: 2.0, radius: 10.0, ..MENU };
+ pub(super) const SELECT_MAX_H: f32 = 192.0;
+ pub(super) const SELECT_MIN_W: f32 = 160.0;
+ 
 diff --git a/crates/opencode-ui/src/themes.rs b/crates/opencode-ui/src/themes.rs
 index ab89e1a..1bc8277 100644
 --- a/crates/opencode-ui/src/themes.rs

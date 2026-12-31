@@ -141,15 +141,27 @@
   has this profile open`, `oobliterated active sessions`, `Download oobliterated`/апдейтер,
   `oobliterated CLI executable not found…`, Discord-ссылки → `https://discord.gg/ojailbreaks`,
   `Help & feedback` → `https://ojailbreaks.com`, подпись окна `oobliterated`
-- [x] Футер сайдбара как в форке (`plugin-sidebar-footer` / `sidebar-brand-links`):
-  кнопки `sidebar-discord-btn` (Discord → discord.gg/ojailbreaks) и `sidebar-website-btn`
-  (ojailbreaks → ojailbreaks.com) добавлены слотом `sidebar.section` в плагин `oobdock`
+- [x] Футер сайдбара как в форке: его рисует хост (`shell/view/sidebar/footer.rs`) —
+  `plugin-sidebar-footer` = разделитель, `sidebar-brand-links` (`sidebar-discord-btn` Discord
+  → discord.gg/ojailbreaks с иконкой `oob-discord`, `sidebar-website-btn` ojailbreaks →
+  ojailbreaks.com с иконкой `oob-ring`), разделитель и слот `sidebar-footer` плагина
+  `olliecode` (Accounts trigger `sb-accounts-trigger` + кнопка настроек `sb-footer-settings`);
+  слот `sidebar-footer` из плагина `oobdock` убран (кнопка «What's new» осталась в титлбаре)
 - [x] What's New / changelog форка (`shell/news.rs`), Oobliterated Skill Vault
   (`surfaces/skills`, 456 скиллов), `surfaces/usage` (Usage + Leaderboard), косметика
   (`oob_art.rs`: арх-вордмарк, слайм, снег), порядок сайдбара и кнопка Skills в split-dock
-- [ ] Остальные форковые фичи десктопа: папки/пины чатов (`shell/tabs/chat_org.rs`),
-  обои/темы (`wallpaper.rs`, `logo_ring.rs`), `folder_trust.rs`, `agent_alerts.rs`,
-  голос Whisper под Linux, контролы композера (Think/Auto/Bypass/Skills)
+- [x] Организация чатов как в форке (`shell/chat_org.rs`, `shell/view/sidebar/chats.rs`,
+  `shell/view/sidebar/footer.rs`): Pinned chats с 7 цветами пина (Steel / Sage / Copper /
+  Iris / Rose / Teal / Zinc), Projects header, сворачиваемые папки с сортировкой (Last used /
+  Newest first / Needs you first / My own order), кастомные имена (Rename…), drag-and-drop
+  чатов между папками и внутри папки, контекстное меню чата (Rename… / Pin with color /
+  Unpin / Reset folder / Close tab / Close other tabs / Delete chat), Previous chats
+  (Today / Yesterday / Last week / Older + See all), Accounts footer; состояние —
+  `opencode.global.dat` › `olliecode.chat_org` (`pinned`, `customTitles`, `collapsedFolders`,
+  `previousOpen`, `folderOverrides`, `folderChatOrder`, `folderSort`)
+- [ ] Остальные форковые фичи десктопа: обои/темы (`wallpaper.rs`, `logo_ring.rs`),
+  `folder_trust.rs`, `agent_alerts.rs`, голос Whisper под Linux, контролы композера
+  (Think/Auto/Bypass/Skills)
 - [ ] Форковый апдейтер/R2-фид на уровне десктопа (плагин `olliecode` уже умеет `r2-updates`)
 
 ## Запуск
@@ -247,8 +259,7 @@ Revanced добавляет второй плагин `oobdock`, который 
   rank / name / days / tokens; токен хранится в `$XDG_DATA_HOME/oobliterated/leaderboard.json`.
 - **What's new** (`apps/desktop/src/shell/news.rs`, команда `news.open`): модалка с
   форковым чейнджлогом (13 релизов `2027.2.21.47` … `2026-12-20`, `assets/oob-changelog.json`,
-  извлечён из `oobliterated.exe`), кнопка «What's new» в титлбаре (`titlebar-whats-new`) и в
-  футере сайдбара (`sidebar-whats-new-btn`, плагин `oobdock`).
+  извлечён из `oobliterated.exe`), кнопка «What's new» в титлбаре (`titlebar-whats-new`).
 - Headless-снимки: `--scene usage`, `--scene leaderboard`, `--scene news`
   (`build-artifacts/revanced-{usage,leaderboard,news}-headless.png`); live-проверка
   `--live --scene leaderboard --snap … --at 3` тянет реальную доску.
@@ -338,3 +349,33 @@ Revanced добавляет второй плагин `oobdock`, который 
   `build-artifacts/revanced-{draft,home,usage}-cosmetic.png`; `--scene settings-appearance` →
   `build-artifacts/revanced-settings-snow.png` (строка Snow), скрипт-клик по `snow-switch` →
   `build-artifacts/revanced-settings-snow-off.{png,json}` (слой `oob-snow` исчезает).
+
+## Организация чатов (папки, пины, Previous chats, Accounts footer)
+
+- `apps/desktop/src/shell/chat_org.rs`: состояние `ChatOrg` (пины `{id, color}`, кастомные
+  имена, свёрнутые папки, `previousOpen`, `folderOverrides`, `folderChatOrder`, `folderSort`),
+  `PinColor` (7 цветов: blue/green/orange/purple/pink/cyan/gray → Steel/Sage/Copper/Iris/Rose/
+  Teal/Zinc, hex `#569bec`/`#4ab074`/`#db7c3d`/`#9f85e5`/`#d771a4`/`#00adbc`/`#9399a2`),
+  `SortMode` (manual/updated/created/attention → My own order/Last used/Newest first/Needs you
+  first), `DragState`/`DragTarget`, `sidebar_stamp()` (digest для пересборки региона сайдбара).
+  Персист: `opencode.global.dat` › `olliecode.chat_org` (7 полей camelCase, как в форке).
+- `apps/desktop/src/shell/view/sidebar/chats.rs`: Pinned chats (`pinned-chats-section`,
+  `pinned-chats-header`), Projects header (`projects-header`), группы папок
+  (`folder-grp-<path>`, `folder-hdr-<path>`, `folder-toggle-<path>`, `folder-sort-<path>`,
+  `folder-new-<path>`, счётчик), строки чатов (`open-chat-<uid>`, статус-точка, unread,
+  `open-chat-close-<uid>`), drag-and-drop (`chat-org-drag-ghost`, `chat-org-drop-line`,
+  `chat-org-drop-folder-ring`), контекстное меню (Rename…, Pin with color, Unpin, Reset
+  folder, Close tab, Close other tabs, Delete chat) и Previous chats (`previous-chats-section`,
+  `previous-chats-header`, `previous-chats-list`, `prev-chat-<id>`, `previous-see-all`; бакеты
+  Today / Yesterday / Last week / Older, метка возраста `Nd`).
+- `apps/desktop/src/shell/view/sidebar/footer.rs`: хост-футер `plugin-sidebar-footer` с
+  бренд-строками и слотом `sidebar-footer` (`sidebar_footer_slots` в `plugin_host/ui/slots.rs`
+  отделяет футер от остальных `sidebar.section`).
+- `crates/opencode-ui/src/{popover,popup}/mod.rs`: геометрия меню как в форке (`MENU` inset 4,
+  radius 8, row radius 6, row gap 1; `LIST` radius 12; `CARD` radius 8; `SELECT` radius 10).
+- Headless-проверка: `./run.sh --scene home --tab-layout vertical --script <script>.json --snap
+  out.png --tree out.json --at 0.6 --size 1440x1600 --scale 1`; 17 сценариев (home, prev1, pin1–3, ctx1, sort1–3, read1,
+  fold1, newchat1, drag1, ren1–2, openf1, acc1) сверены с эталонными деревьями форка
+  (`~/.capy/work/chat-org/runs/*.tree.json`) — структура сайдбара и оверлеев совпадает,
+  остались только шрифтовые ±1–3 px, предсуществующие отличия шапки сайдбара и
+  time-relative метки Previous chats.

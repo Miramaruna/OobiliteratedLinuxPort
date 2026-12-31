@@ -501,3 +501,65 @@ Appearance из форка (`sub_141A21BB0`, `sub_141A3ECE0`, `sub_14193F9F0`, `
   wallpaper (дефолты Auto-Invert/Balanced/Off, выбор сохраняется, статус не очищается), upload
   с подменённым zenity (IMAGE / MP4 LIVE VIDEO, `wp-clear-btn` возвращает дефолт), порядок
   пикера (`oc-2` → desktop → `olliecode:*` → `custom-*`). Патч перегенерирован, бинарь скопирован.
+
+## Revanced: организация чатов — папки, пины, rename, сортировка, Previous chats, Accounts footer (2026-12-31)
+
+Порт форковой организации чатов в сайдбаре (эталон — рантайм-деревья форка
+`~/.capy/work/chat-org/runs/*.tree.json`, 17 сценариев; БД форка — `fork-db-snapshot.sqlite`).
+
+- Новый `apps/desktop/src/shell/chat_org.rs` (310 строк): `CHAT_ORG: Slot<ChatOrgState>`,
+  `ChatOrg { pinned: Vec<PinnedChat{id, color}>, custom_titles, collapsed_folders, previous_open,
+  folder_overrides, folder_chat_order, folder_sort }`; `PinColor` — 7 цветов
+  (blue/green/orange/purple/pink/cyan/gray → Steel/Sage/Copper/Iris/Rose/Teal/Zinc, hex
+  `#569bec`/`#4ab074`/`#db7c3d`/`#9f85e5`/`#d771a4`/`#00adbc`/`#9399a2`); `SortMode` — manual /
+  updated / created / attention; `DragState`/`DragTarget`; `restore()` при старте
+  (`app.rs`), `update()` с персистом в `opencode.global.dat` › `olliecode.chat_org` (7 полей
+  camelCase: `pinned`, `customTitles`, `collapsedFolders`, `previousOpen`, `folderOverrides`,
+  `folderChatOrder`, `folderSort`), `sidebar_stamp()` — digest для пересборки региона.
+  `CHAT_ORG` регистрируется в `kernel.rs`, модуль экспортируется в `exports.rs`.
+- Новый `apps/desktop/src/shell/view/sidebar/chats.rs` (1117 строк): Pinned chats
+  (`pinned-chats-section` / `pinned-chats-header`), Projects header (`projects-header`),
+  сворачиваемые папки (`folder-grp-<path>`, `folder-hdr-<path>`, `folder-toggle-<path>`,
+  `folder-sort-<path>` с меню Last used / Newest first / Needs you first / My own order,
+  `folder-new-<path>`), строки чатов (`open-chat-<uid>`, статус-точка/attention/unread,
+  `open-chat-close-<uid>`), drag-and-drop (`chat-org-drag-ghost`, `chat-org-drop-line`,
+  `chat-org-drop-folder-ring`, `folderOverrides`/`folderChatOrder`), контекстное меню чата
+  (Rename…, Pin with color ▸ 7 цветов, Unpin, Reset folder, Close tab, Close other tabs,
+  Delete chat), секция Previous chats (`previous-chats-section`, `previous-chats-header`,
+  `previous-chats-list`, `prev-chat-<id>`, `previous-see-all`; бакеты Today / Yesterday /
+  Last week / Older, возраст `Nd`). `visible_uids()` подключён в `shell/tabs/actions.rs`
+  для `NavSurface::{Narrow, PlainTabs}`; `sidebar.rs` рендерит `chats::open_chats` и учитывает
+  `chat_org::sidebar_stamp` в штампе региона.
+- Новый `apps/desktop/src/shell/view/sidebar/footer.rs` (66 строк): футер сайдбара теперь
+  рисует хост — `plugin-sidebar-footer` = hairline, `sidebar-brand-links`
+  (`sidebar-discord-btn` Discord → https://discord.gg/ojailbreaks с иконкой `oob-discord`,
+  `sidebar-website-btn` ojailbreaks → https://ojailbreaks.com с иконкой `oob-ring`),
+  hairline, затем слот `sidebar-footer` плагина `olliecode` (`sb-accounts-trigger` +
+  `sb-footer-settings`). `plugin_host/ui/slots.rs`: `sidebar_section_filtered` делит
+  `sidebar.section` на `sidebar_section_slots` (не футер) и `sidebar_footer_slots` (футер);
+  `plugin_host/{mod.rs,ui/surfaces.rs}` реэкспортируют `sidebar_footer_slots`.
+- `plugins/oobdock/init.js`: убран слот `sidebar-footer` (`plugin-sidebar-footer`,
+  `sidebar-brand-links`, `sidebar-discord-btn`, `sidebar-website-btn`, `sidebar-whats-new-btn`)
+  — бренд-строки и футер рисует хост, кнопка «What's new» осталась в титлбаре
+  (`titlebar-whats-new`); синхронизированная копия в `upstream/opencode-rune/plugins/oobdock/`
+  совпадает.
+- `crates/opencode-ui/src/popover/mod.rs` + `popup/mod.rs`: геометрия меню как в форке —
+  `MENU` inset 4 / radius 8 / row_radius 6 / row_h 28 / row_gap 1 / pad_l 10, `LIST` radius 12,
+  `CARD` radius 8, `SELECT` radius 10; `Look::radius` заменил `inset + row_radius`.
+- Прочее по батчу: `app.rs` (`chat_org::restore`), `shell/mod.rs` (`pub mod chat_org`),
+  `shell/tabs/actions.rs` (`visible_uids` для `Narrow | PlainTabs`), `exports.rs`, `kernel.rs`.
+- Проверки (headless, `--scene home --tab-layout vertical --at 0.6 --size 1440x1600 --scale 1`,
+  17 сценариев:
+  home, prev1, pin1–3, ctx1, sort1–3, read1, fold1, newchat1, drag1, ren1–2, openf1, acc1):
+  деревья `~/.capy/work/oobi7/rev3-*.tree.json` сверены с эталонами форка
+  `~/.capy/work/chat-org/runs/*.tree.json` скриптом `~/.capy/work/oobi7/compare.py`
+  (`compare4.txt`): структура сайдбара и оверлеев совпадает; остаточные отличия —
+  шрифтовые ±1–3 px (ширины текстов), предсуществующие `sidebar-header` lights/#1/#2 и
+  `app-menu-slot` x=17 vs 11, форковый выброс ширины `sidebar-multi-agents` (186 vs 77.53),
+  цвет `rename-dialog-save` `#5b606c` vs `#5c5c5c` (grey-700 форковой темы), `popup-scrim`
+  opacity 0.999 vs 1.0 (хвост fade-анимации на 0.6 c), time-relative метки Previous chats
+  `1d/2d/5d` vs `2d/3d/6d` (эталон снят днём раньше).
+- Сборка: `./build.sh` → `target/release-quick/opencode-desktop` (247 МБ, release-quick,
+  EXIT=0, 4m07s, лог `~/.capy/work/oobi7/build.log`); бинарь скопирован в
+  `linux-port/desktop/opencode-rune`. Патч `patches/upstream-revanced.patch` перегенерирован
+  (включает новые `shell/chat_org.rs`, `shell/view/sidebar/{chats,footer}.rs`).
